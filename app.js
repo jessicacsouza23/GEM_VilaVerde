@@ -1151,20 +1151,26 @@ async function renderBoletim(content) {
   const lista = $("#boletim-lista");
   try {
     const { avaliacoes, notas, historico } = await window.GemData.boletimAluna(state.name);
-    const chamadasPorData = new Map();
-    historico.filter((item) => item.Tipo === "Chamada").forEach((item) => chamadasPorData.set(item.Data, item));
-    const chamadas = [...chamadasPorData.values()];
-    const presentes = chamadas.filter((item) => item.Status === "Presente").length;
-    const faltas = chamadas.filter((item) => item.Status === "Ausente").length;
-    const justificadas = chamadas.filter((item) => item.Status === "Justificada").length;
-    const frequencia = chamadas.length ? Math.round((presentes + justificadas * .5) / chamadas.length * 100) : 0;
     if (!avaliacoes.length) { lista.innerHTML = `<section class="boletim-cover"><p>BOLETIM MUSICAL</p><h2>🎼 Meu Boletim</h2><span>${escapeHtml(state.name)}</span></section><div class="empty">A Secretaria ainda não liberou um boletim para você.</div>`; return; }
     const disciplinas = [["🎹", "Prática"], ["📚", "Teoria"], ["🎼", "Solfejo"], ["🎤", "Solfejo Melódico"]];
+    const dataIso = (valor) => { const texto = String(valor || ""); if (/^\d{4}-\d{2}-\d{2}/.test(texto)) return texto.slice(0, 10); const [dia, mes, ano] = texto.split("/"); return ano ? `${ano}-${mes}-${dia}` : ""; };
+    const disciplinaDoRegistro = (tipo) => { const texto = String(tipo || "").replace(/^Analise_/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase(); return texto === "CANTO" || texto === "SOLFEJO MELODICO" ? "Solfejo Melódico" : texto === "PRATICA" ? "Prática" : texto === "TEORIA" ? "Teoria" : texto === "SOLFEJO" ? "Solfejo" : ""; };
+    const dificuldades = (valor) => Array.isArray(valor) ? valor : typeof valor === "string" ? valor.replace(/^\[|\]$/g, "").split(/[,;]/) : [];
+    const semDificuldade = (registro) => !dificuldades(registro.Dificuldades).some((item) => String(item || "").trim() && !/não apresentou dificuldade/i.test(String(item)));
     const notasDaDisciplina = (avaliacao, disciplina) => notas.filter((nota) => String(nota.avaliacao_id) === String(avaliacao.id) && nota.disciplina === disciplina).map((nota) => Number(nota.nota)).filter(Number.isFinite);
     const media = valores => valores.length ? (valores.reduce((total, valor) => total + valor, 0) / valores.length) : null;
     const dataCurta = valor => { const partes=String(valor || '').split('-'); return partes.length === 3 ? `${partes[2]}/${partes[1]}` : String(valor || '—'); };
-    const medias = Object.fromEntries(disciplinas.map(([, disciplina]) => [disciplina, media(avaliacoes.flatMap((avaliacao) => notasDaDisciplina(avaliacao, disciplina)))]));
-    lista.innerHTML = `<section class="boletim-musical"><header><p>🎼 BOLETIM MUSICAL</p><h2>Boletim Musical</h2><em>da Aluna</em><div class="boletim-identificacao"><strong>Nome da aluna: ${escapeHtml(state.name)}</strong><span>Período: ${dataCurta(avaliacoes[avaliacoes.length - 1]?.data_avaliacao)} a ${dataCurta(avaliacoes[0]?.data_avaliacao)}</span></div></header><div class="boletim-tabela-wrap"><table><thead><tr><th>Disciplina</th>${avaliacoes.map((avaliacao) => `<th title="${escapeHtml(avaliacao.titulo || 'Avaliação')}">${escapeHtml(dataCurta(avaliacao.data_avaliacao))}</th>`).join('')}<th>Média</th></tr></thead><tbody>${disciplinas.map(([icone, disciplina]) => `<tr><th>${icone} ${escapeHtml(disciplina)}</th>${avaliacoes.map((avaliacao) => { const valor=media(notasDaDisciplina(avaliacao, disciplina)); return `<td>${valor === null ? '—' : escapeHtml(valor.toFixed(1).replace('.', ','))}</td>`; }).join('')}<td class="boletim-media">${medias[disciplina] === null ? '—' : escapeHtml(medias[disciplina].toFixed(1).replace('.', ','))}</td></tr>`).join('')}</tbody></table></div><section class="boletim-indicadores"><div><strong>${frequencia}%</strong><span>Frequência</span></div><div><strong>${faltas}</strong><span>Faltas</span></div><div><strong>${justificadas}</strong><span>Justificadas</span></div>${disciplinas.map(([,disciplina]) => `<div><strong>${medias[disciplina] === null ? '—' : medias[disciplina].toFixed(1).replace('.', ',')}</strong><span>Média ${escapeHtml(disciplina)}</span></div>`).join('')}</section><footer>⭐ Ouro: média geral a partir de 8,0 · 🥈 Prata: de 6,0 a 7,9 · 🥉 Bronze: abaixo de 6,0</footer></section>`;
+    const grupos = new Map();
+    avaliacoes.forEach((avaliacao) => { const data = dataIso(avaliacao.data_avaliacao), [ano, mes] = data.split("-").map(Number), semestre = mes <= 6 ? 1 : 2, chave = `${ano}-${semestre}`; const grupo = grupos.get(chave) || { chave, ano, semestre, avaliacoes: [] }; grupo.avaliacoes.push(avaliacao); grupos.set(chave, grupo); });
+    lista.innerHTML = [...grupos.values()].sort((a, b) => b.chave.localeCompare(a.chave)).map((grupo) => {
+      const inicio = `${grupo.ano}-${grupo.semestre === 1 ? "01-01" : "07-01"}`, fim = `${grupo.ano}-${grupo.semestre === 1 ? "06-30" : "12-31"}`;
+      const chamadasPorData = new Map();
+      historico.filter((item) => item.Tipo === "Chamada" && dataIso(item.Data) >= inicio && dataIso(item.Data) <= fim).forEach((item) => chamadasPorData.set(dataIso(item.Data), item));
+      const chamadas = [...chamadasPorData.values()], presentes = chamadas.filter((item) => item.Status === "Presente").length, faltas = chamadas.filter((item) => item.Status === "Ausente").length, justificadas = chamadas.filter((item) => item.Status === "Justificada").length, frequencia = chamadas.length ? Math.round((presentes + justificadas * .5) / chamadas.length * 100) : 0;
+      const medias = Object.fromEntries(disciplinas.map(([, disciplina]) => [disciplina, media(grupo.avaliacoes.flatMap((avaliacao) => notasDaDisciplina(avaliacao, disciplina)))]));
+      const desempenho = disciplinas.map(([, disciplina]) => { const registros = historico.filter((item) => { const data = dataIso(item.Data); return data >= inicio && data <= fim && disciplinaDoRegistro(item.Tipo) === disciplina; }); if (!registros.length) return { disciplina, texto: "— Sem registros" }; const percentual = Math.round(registros.filter(semDificuldade).length / registros.length * 100), medalha = percentual >= 80 ? "🥇 Ouro" : percentual >= 50 ? "🥈 Prata" : "🥉 Bronze"; return { disciplina, texto: `${medalha} · ${percentual}%` }; });
+      return `<section class="boletim-musical boletim-semestre"><header><p>🎼 BOLETIM MUSICAL</p><h2>Boletim Musical</h2><em>${grupo.semestre}º semestre de ${grupo.ano}</em><div class="boletim-identificacao"><strong>Nome da aluna: ${escapeHtml(state.name)}</strong><span>Período: ${dataCurta(inicio)} a ${dataCurta(fim)}</span></div></header><div class="boletim-tabela-wrap"><table><thead><tr><th>Disciplina</th>${grupo.avaliacoes.map((avaliacao) => `<th title="${escapeHtml(avaliacao.titulo || 'Avaliação')}">${escapeHtml(dataCurta(avaliacao.data_avaliacao))}</th>`).join('')}<th>Média</th></tr></thead><tbody>${disciplinas.map(([icone, disciplina]) => `<tr><th>${icone} ${escapeHtml(disciplina)}</th>${grupo.avaliacoes.map((avaliacao) => { const valor=media(notasDaDisciplina(avaliacao, disciplina)); return `<td>${valor === null ? '—' : escapeHtml(valor.toFixed(1).replace('.', ','))}</td>`; }).join('')}<td class="boletim-media">${medias[disciplina] === null ? '—' : escapeHtml(medias[disciplina].toFixed(1).replace('.', ','))}</td></tr>`).join('')}</tbody></table></div><section class="boletim-indicadores"><div><strong>${frequencia}%</strong><span>Frequência do semestre</span></div><div><strong>${faltas}</strong><span>Faltas do semestre</span></div><div><strong>${justificadas}</strong><span>Justificadas do semestre</span></div>${disciplinas.map(([,disciplina]) => `<div><strong>${medias[disciplina] === null ? '—' : medias[disciplina].toFixed(1).replace('.', ',')}</strong><span>Média ${escapeHtml(disciplina)}</span></div>`).join('')}</section><section class="boletim-desempenho"><h3>🏆 Desempenho no semestre</h3>${desempenho.map((item) => `<div><strong>${escapeHtml(item.texto)}</strong><span>${escapeHtml(item.disciplina)}</span></div>`).join('')}</section><footer>⭐ Ouro: 80% ou mais de registros sem dificuldades · 🥈 Prata: 50% a 79% · 🥉 Bronze: abaixo de 50%</footer></section>`;
+    }).join("");
   } catch (error) { lista.innerHTML = `<div class="action-error">${escapeHtml(mensagemErro(error))}</div>`; }
 }
 
@@ -1637,7 +1643,43 @@ async function renderProvas(content) {
       const pdf = new window.jspdf.jsPDF({orientation:"l",unit:"mm",format:"a4"});
       const desenharDetalhesMusicais = () => { pdf.setDrawColor(247,183,62); pdf.setLineWidth(.35); [18,21,24,27,30].forEach(y=>pdf.line(18,y,52,y)); [18,21,24,27,30].forEach(y=>pdf.line(245,y,279,y)); [[32,27],[42,21],[254,24],[267,30]].forEach(([x,y])=>{pdf.setFillColor(235,105,132);pdf.ellipse(x,y,2.1,1.45,'F');pdf.setDrawColor(197,121,14);pdf.line(x+2,y,x+2,y-11);}); pdf.setFillColor(255,211,220);pdf.ellipse(26,184,7,4,'F');pdf.ellipse(271,184,7,4,'F'); };
       const medalha = mediaGeral => mediaGeral === null ? {nome:'Aguardando',cor:[116,103,110]} : mediaGeral >= 8 ? {nome:'OURO — Excelente',cor:[202,132,17]} : mediaGeral >= 6 ? {nome:'PRATA — Bom',cor:[114,119,132]} : {nome:'BRONZE — Em desenvolvimento',cor:[166,98,48]};
-      alunas.forEach((aluna, indice) => { if(indice)pdf.addPage();pdf.setFillColor(255,249,250);pdf.rect(0,0,297,210,'F');pdf.setDrawColor(255,131,158);pdf.setLineWidth(.8);pdf.roundedRect(9,9,279,192,4,4,'S');desenharDetalhesMusicais();pdf.setTextColor(226,84,116);pdf.setFont('times','bold');pdf.setFontSize(28);pdf.text('BOLETIM MUSICAL',148,48,{align:'center'});pdf.setTextColor(192,123,18);pdf.setFontSize(20);pdf.text('da Aluna',148,60,{align:'center'});pdf.setTextColor(71,42,42);pdf.setFontSize(13);pdf.text(`Nome da aluna: ${aluna.nome}`,22,74);pdf.text(`Avaliação: ${avaliacao?.titulo || '—'} · ${avaliacao?.data_avaliacao || '—'}`,170,74);let y=90;const valores=[];disciplinas.forEach((disciplina) => { const valor=nota(aluna.nome,disciplina);if(valor!==null)valores.push(valor);pdf.setDrawColor(248,183,197);pdf.roundedRect(22,y-8,252,19,2,2,'S');pdf.setFont('times','bold');pdf.setTextColor(91,44,49);pdf.setFontSize(15);pdf.text(disciplina,32,y+3);pdf.setTextColor(226,84,116);pdf.setFontSize(20);pdf.text(valor===null?'—':valor.toFixed(1).replace('.',','),258,y+3,{align:'right'});y+=22;});const geral=valores.length?valores.reduce((total,valor)=>total+valor,0)/valores.length:null;const medalhaDaAluna=medalha(geral);pdf.setFillColor(255,244,247);pdf.setDrawColor(248,183,197);pdf.roundedRect(22,181,252,14,2,2,'FD');pdf.setTextColor(91,44,49);pdf.setFontSize(13);pdf.text('Média geral das disciplinas:',31,190);pdf.setTextColor(226,84,116);pdf.setFontSize(17);pdf.text(geral===null?'—':geral.toFixed(1).replace('.',','),126,190);pdf.setTextColor(...medalhaDaAluna.cor);pdf.setFontSize(13);pdf.text(`Medalha: ${medalhaDaAluna.nome}`,174,190);pdf.setTextColor(116,75,80);pdf.setFontSize(9);pdf.text('Ouro: média geral a partir de 8,0 · Prata: de 6,0 a 7,9 · Bronze: abaixo de 6,0',148,202,{align:'center'}); });
+      alunas.forEach((aluna, indice) => {
+        if (indice) pdf.addPage();
+        pdf.setFillColor(255,249,250); pdf.rect(0,0,297,210,'F');
+        pdf.setDrawColor(255,131,158); pdf.setLineWidth(.8); pdf.roundedRect(9,9,279,192,4,4,'S');
+        desenharDetalhesMusicais();
+        pdf.setTextColor(226,84,116); pdf.setFont('helvetica','bold'); pdf.setFontSize(26);
+        pdf.text('BOLETIM MUSICAL',148,43,{align:'center'});
+        pdf.setTextColor(192,123,18); pdf.setFont('helvetica','bold'); pdf.setFontSize(16);
+        pdf.text('da Aluna',148,53,{align:'center'});
+        pdf.setDrawColor(248,183,197); pdf.setFillColor(255,253,253); pdf.roundedRect(22,61,252,19,2,2,'FD');
+        pdf.setTextColor(71,42,42); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+        const nomeLinhas = pdf.splitTextToSize(`Aluna: ${aluna.nome}`, 118);
+        pdf.text(nomeLinhas.slice(0,2),29,69);
+        pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+        const avaliacaoLinhas = pdf.splitTextToSize(`Avaliação: ${avaliacao?.titulo || '—'} · ${avaliacao?.data_avaliacao || '—'}`, 111);
+        pdf.text(avaliacaoLinhas.slice(0,2),267,68,{align:'right'});
+        let y=91; const valores=[];
+        disciplinas.forEach((disciplina) => {
+          const valor=nota(aluna.nome,disciplina); if(valor!==null) valores.push(valor);
+          pdf.setDrawColor(248,183,197); pdf.setFillColor(255,253,253); pdf.roundedRect(22,y-8,252,17,2,2,'FD');
+          pdf.setFont('helvetica','bold'); pdf.setTextColor(91,44,49); pdf.setFontSize(13);
+          pdf.text(disciplina,32,y+2);
+          pdf.setFont('helvetica','normal'); pdf.setTextColor(116,75,80); pdf.setFontSize(9);
+          pdf.text('Média da disciplina',206,y+2,{align:'right'});
+          pdf.setFont('helvetica','bold'); pdf.setTextColor(226,84,116); pdf.setFontSize(17);
+          pdf.text(valor===null?'—':valor.toFixed(1).replace('.',','),258,y+2,{align:'right'});
+          y+=19;
+        });
+        const geral=valores.length?valores.reduce((total,valor)=>total+valor,0)/valores.length:null;
+        const medalhaDaAluna=medalha(geral);
+        pdf.setFillColor(255,244,247); pdf.setDrawColor(248,183,197); pdf.roundedRect(22,172,252,16,2,2,'FD');
+        pdf.setTextColor(91,44,49); pdf.setFont('helvetica','bold'); pdf.setFontSize(12); pdf.text('Média geral das disciplinas',31,182);
+        pdf.setTextColor(226,84,116); pdf.setFontSize(17); pdf.text(geral===null?'—':geral.toFixed(1).replace('.',','),126,182);
+        pdf.setTextColor(...medalhaDaAluna.cor); pdf.setFontSize(12); pdf.text(`Medalha: ${medalhaDaAluna.nome}`,174,182);
+        pdf.setTextColor(116,75,80); pdf.setFont('helvetica','normal'); pdf.setFontSize(8.5);
+        pdf.text('Ouro: média geral a partir de 8,0 · Prata: de 6,0 a 7,9 · Bronze: abaixo de 6,0',148,197,{align:'center'});
+      });
       pdf.save(`Boletins_${String(avaliacao?.titulo || 'avaliacao').replace(/[^\w-]+/g,'_')}.pdf`);$("#boletim-feedback").textContent="PDF com todos os boletins gerado.";
     };
   };
