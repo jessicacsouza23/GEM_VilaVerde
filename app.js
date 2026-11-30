@@ -1643,7 +1643,7 @@ async function renderProvas(content) {
     areaResponsaveis.innerHTML = `<section class="panel"><div class="section-title"><div><h2>🌸 Prévia do boletim</h2><p>${escapeHtml(avaliacao?.titulo || "Avaliação")} · revise as médias antes de liberar para as alunas.</p></div><button id="fechar-responsaveis" class="secondary-action" type="button">Fechar</button></div><div class="boletim-preview-table table-wrap"><table class="scale-table"><thead><tr><th>Aluna</th>${disciplinas.map((disciplina) => `<th>${escapeHtml(disciplina)}</th>`).join("")}</tr></thead><tbody>${alunas.map((aluna) => `<tr><th>${escapeHtml(aluna.nome)}</th>${disciplinas.map((disciplina) => { const valor=nota(aluna.nome, disciplina); return `<td>${valor === null ? "—" : valor.toFixed(1).replace('.', ',')}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div><div class="form-grid boletim-periodo"><label>Início do período do boletim<input id="boletim-inicio" type="date" value="${inicioSemestre}"></label><label>Fim do período do boletim<input id="boletim-fim" type="date" value="${fimSemestre}"></label><p class="field-help">A frequência, as médias e o aproveitamento pedagógico do PDF serão calculados somente neste período.</p></div><div class="report-actions"><button id="baixar-boletins-pdf" class="secondary-action" type="button">Baixar todos os boletins em PDF</button><button id="alternar-liberacao-boletim" class="primary-action" type="button">${avaliacao?.boletim_liberado ? "Retirar liberação" : "Liberar para as alunas"}</button></div><div id="boletim-feedback"></div></section>`;
     $("#fechar-responsaveis").onclick = () => { areaResponsaveis.innerHTML = ""; };
     $("#alternar-liberacao-boletim").onclick = async () => { const botao=$("#alternar-liberacao-boletim");botao.disabled=true;try { await window.GemData.liberarBoletimAvaliacao({avaliacaoId,liberado:!avaliacao.boletim_liberado,secretaria:state.name});$("#boletim-feedback").innerHTML=`<div class="action-ok">${avaliacao.boletim_liberado ? "Boletim retirado da área das alunas." : "Boletim liberado para as alunas."}</div>`;await carregar(); } catch(erro) { $("#boletim-feedback").innerHTML=`<div class="action-error">${escapeHtml(mensagemErro(erro))}</div>`;botao.disabled=false; } };
-    $("#baixar-boletins-pdf").onclick = () => {
+    $("#baixar-boletins-pdf").onclick = async () => {
       if (!window.jspdf?.jsPDF) { $("#boletim-feedback").textContent="A ferramenta de PDF ainda está carregando."; return; }
       const inicio = $("#boletim-inicio").value, fim = $("#boletim-fim").value;
       if (!inicio || !fim || inicio > fim) { $("#boletim-feedback").innerHTML = '<div class="action-error">Informe um período válido: a data inicial deve ser anterior ou igual à final.</div>'; return; }
@@ -1660,6 +1660,19 @@ async function renderProvas(content) {
       const notasPeriodo = (nome, disciplina) => media(base.notas.filter(item => { const prova=base.avaliacoes.find(avaliacao => String(avaliacao.id) === String(item.avaliacao_id)); const data=dataIso(prova?.data_avaliacao); return item.aluna === nome && item.disciplina === disciplina && data >= inicio && data <= fim; }).map(item => Number(item.nota)).filter(Number.isFinite));
       const aproveitamento = (nome, disciplina) => { const registros=registrosPeriodo(nome, disciplina); if (!registros.length) return { percentual:null, texto:"Sem registros", cor:[116,103,110] }; const percentual=Math.round(registros.filter(semDificuldade).length / registros.length * 100); return percentual >= 80 ? { percentual, texto:"Ouro", cor:[202,132,17] } : percentual >= 50 ? { percentual, texto:"Prata", cor:[114,119,132] } : { percentual, texto:"Bronze", cor:[166,98,48] }; };
       const pdf = new window.jspdf.jsPDF({orientation:"l",unit:"mm",format:"a4"});
+      const carregarFonte = async (arquivo) => {
+        const resposta = await fetch(`assets/fonts/${arquivo}`);
+        if (!resposta.ok) throw new Error(`Não foi possível carregar a fonte ${arquivo}.`);
+        const bytes = new Uint8Array(await resposta.arrayBuffer()); let binario = "";
+        for (let inicio = 0; inicio < bytes.length; inicio += 0x8000) binario += String.fromCharCode(...bytes.subarray(inicio, inicio + 0x8000));
+        return btoa(binario);
+      };
+      try {
+        const [regular, negrito, italico] = await Promise.all(["ComicNeue-Regular.ttf", "ComicNeue-Bold.ttf", "ComicNeue-Italic.ttf"].map(carregarFonte));
+        pdf.addFileToVFS("ComicNeue-Regular.ttf", regular); pdf.addFont("ComicNeue-Regular.ttf", "ComicNeue", "normal");
+        pdf.addFileToVFS("ComicNeue-Bold.ttf", negrito); pdf.addFont("ComicNeue-Bold.ttf", "ComicNeue", "bold");
+        pdf.addFileToVFS("ComicNeue-Italic.ttf", italico); pdf.addFont("ComicNeue-Italic.ttf", "ComicNeue", "italic");
+      } catch (erro) { $("#boletim-feedback").innerHTML = `<div class="action-error">Não foi possível preparar a fonte do boletim. Verifique sua conexão e tente novamente.</div>`; return; }
       const desenharDetalhesMusicais = () => { pdf.setDrawColor(247,183,62); pdf.setLineWidth(.35); [18,21,24,27,30].forEach(y=>pdf.line(18,y,52,y)); [18,21,24,27,30].forEach(y=>pdf.line(245,y,279,y)); [[32,27],[42,21],[254,24],[267,30]].forEach(([x,y])=>{pdf.setFillColor(235,105,132);pdf.ellipse(x,y,2.1,1.45,'F');pdf.setDrawColor(197,121,14);pdf.line(x+2,y,x+2,y-11);}); pdf.setFillColor(255,211,220);pdf.ellipse(26,184,7,4,'F');pdf.ellipse(271,184,7,4,'F'); };
       const medalha = mediaGeral => mediaGeral === null ? {nome:'Aguardando',cor:[116,103,110]} : mediaGeral >= 8 ? {nome:'OURO — Excelente',cor:[202,132,17]} : mediaGeral >= 6 ? {nome:'PRATA — Bom',cor:[114,119,132]} : {nome:'BRONZE — Em desenvolvimento',cor:[166,98,48]};
       alunas.forEach((aluna, indice) => {
@@ -1667,39 +1680,39 @@ async function renderProvas(content) {
         pdf.setFillColor(255,249,250); pdf.rect(0,0,297,210,'F');
         pdf.setDrawColor(255,131,158); pdf.setLineWidth(.8); pdf.roundedRect(9,9,279,192,4,4,'S');
         desenharDetalhesMusicais();
-        pdf.setTextColor(226,84,116); pdf.setFont('helvetica','bold'); pdf.setFontSize(26);
+        pdf.setTextColor(226,84,116); pdf.setFont('ComicNeue','bold'); pdf.setFontSize(26);
         pdf.text('BOLETIM MUSICAL',148,39,{align:'center'});
-        pdf.setTextColor(192,123,18); pdf.setFont('helvetica','italic'); pdf.setFontSize(17);
+        pdf.setTextColor(192,123,18); pdf.setFont('ComicNeue','italic'); pdf.setFontSize(17);
         pdf.text('da Aluna',148,53,{align:'center'});
         pdf.setDrawColor(248,183,197); pdf.setFillColor(255,253,253); pdf.roundedRect(22,61,137,25,2,2,'FD'); pdf.roundedRect(162,61,112,25,2,2,'FD');
-        pdf.setTextColor(126,72,156); pdf.setFont('helvetica','bold'); pdf.setFontSize(16);
+        pdf.setTextColor(126,72,156); pdf.setFont('ComicNeue','bold'); pdf.setFontSize(16);
         const nomeLinhas = pdf.splitTextToSize(aluna.nome, 124);
         pdf.text(nomeLinhas.slice(0,2),29,70);
-        pdf.setFont('helvetica','italic'); pdf.setFontSize(9); pdf.setTextColor(116,75,80); pdf.text(`Período: ${inicio.split('-').reverse().join('/')} a ${fim.split('-').reverse().join('/')}`,29,81);
+        pdf.setFont('ComicNeue','italic'); pdf.setFontSize(9); pdf.setTextColor(116,75,80); pdf.text(`Período: ${inicio.split('-').reverse().join('/')} a ${fim.split('-').reverse().join('/')}`,29,81);
         const frequenciaAluna=frequencia(aluna.nome);
-        pdf.setTextColor(91,44,49); pdf.setFont('helvetica','bold'); pdf.setFontSize(13); pdf.text(frequenciaAluna === null ? 'Frequência: sem chamadas' : `Frequência do semestre: ${frequenciaAluna}%`,267,70,{align:'right'});
-        pdf.setTextColor(116,75,80); pdf.setFont('helvetica','italic'); pdf.setFontSize(8.5); pdf.text(pdf.splitTextToSize(`Avaliação: ${avaliacao?.titulo || '—'}`, 102).slice(0,2),267,78,{align:'right'});
+        pdf.setTextColor(91,44,49); pdf.setFont('ComicNeue','bold'); pdf.setFontSize(13); pdf.text(frequenciaAluna === null ? 'Frequência: sem chamadas' : `Frequência do semestre: ${frequenciaAluna}%`,267,70,{align:'right'});
+        pdf.setTextColor(116,75,80); pdf.setFont('ComicNeue','italic'); pdf.setFontSize(8.5); pdf.text(pdf.splitTextToSize(`Avaliação: ${avaliacao?.titulo || '—'}`, 102).slice(0,2),267,78,{align:'right'});
         let y=99; const valores=[];
         disciplinas.forEach((disciplina) => {
           const valor=notasPeriodo(aluna.nome,disciplina); if(valor!==null) valores.push(valor);
           const desempenho=aproveitamento(aluna.nome,disciplina);
           pdf.setDrawColor(248,183,197); pdf.setFillColor(255,253,253); pdf.roundedRect(22,y-8,252,18,2,2,'FD');
-          pdf.setFont('helvetica','bold'); pdf.setTextColor(91,44,49); pdf.setFontSize(13);
+          pdf.setFont('ComicNeue','bold'); pdf.setTextColor(91,44,49); pdf.setFontSize(13);
           pdf.text(disciplina,32,y+2);
-          pdf.setFont('helvetica','italic'); pdf.setTextColor(116,75,80); pdf.setFontSize(8.5);
+          pdf.setFont('ComicNeue','italic'); pdf.setTextColor(116,75,80); pdf.setFontSize(8.5);
           pdf.text(desempenho.percentual === null ? 'Aproveitamento: sem registros' : `Aproveitamento: ${desempenho.percentual}% · ${desempenho.texto}`,218,y-1,{align:'right'});
-          pdf.setFont('helvetica','bold'); pdf.setTextColor(226,84,116); pdf.setFontSize(17);
+          pdf.setFont('ComicNeue','bold'); pdf.setTextColor(226,84,116); pdf.setFontSize(17);
           pdf.text(valor===null?'—':valor.toFixed(1).replace('.',','),258,y+2,{align:'right'});
-          pdf.setFont('helvetica','italic'); pdf.setTextColor(116,75,80); pdf.setFontSize(7.5); pdf.text('média das avaliações do período',258,y+7,{align:'right'});
+          pdf.setFont('ComicNeue','italic'); pdf.setTextColor(116,75,80); pdf.setFontSize(7.5); pdf.text('média das avaliações do período',258,y+7,{align:'right'});
           y+=20;
         });
         const geral=valores.length?valores.reduce((total,valor)=>total+valor,0)/valores.length:null;
         const medalhaDaAluna=medalha(geral);
         pdf.setFillColor(255,244,247); pdf.setDrawColor(248,183,197); pdf.roundedRect(22,181,252,15,2,2,'FD');
-        pdf.setTextColor(91,44,49); pdf.setFont('helvetica','bold'); pdf.setFontSize(12); pdf.text('Média geral das disciplinas',31,190);
+        pdf.setTextColor(91,44,49); pdf.setFont('ComicNeue','bold'); pdf.setFontSize(12); pdf.text('Média geral das disciplinas',31,190);
         pdf.setTextColor(226,84,116); pdf.setFontSize(17); pdf.text(geral===null?'—':geral.toFixed(1).replace('.',','),126,190);
         pdf.setTextColor(...medalhaDaAluna.cor); pdf.setFontSize(12); pdf.text(`Medalha: ${medalhaDaAluna.nome}`,174,190);
-        pdf.setTextColor(116,75,80); pdf.setFont('helvetica','italic'); pdf.setFontSize(8);
+        pdf.setTextColor(116,75,80); pdf.setFont('ComicNeue','italic'); pdf.setFontSize(8);
         pdf.text('Aproveitamento: aulas sem dificuldades no período. Ouro: 80% ou mais · Prata: 50% a 79% · Bronze: abaixo de 50%',148,204,{align:'center'});
       });
       pdf.save(`Boletins_${String(avaliacao?.titulo || 'avaliacao').replace(/[^\w-]+/g,'_')}.pdf`);$("#boletim-feedback").textContent="PDF com todos os boletins gerado.";
