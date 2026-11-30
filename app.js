@@ -1672,7 +1672,7 @@ async function renderProvas(content) {
         pdf.setTextColor(192,123,18); pdf.setFont('helvetica','italic'); pdf.setFontSize(17);
         pdf.text('da Aluna',148,53,{align:'center'});
         pdf.setDrawColor(248,183,197); pdf.setFillColor(255,253,253); pdf.roundedRect(22,61,137,25,2,2,'FD'); pdf.roundedRect(162,61,112,25,2,2,'FD');
-        pdf.setTextColor(71,42,42); pdf.setFont('helvetica','bold'); pdf.setFontSize(16);
+        pdf.setTextColor(126,72,156); pdf.setFont('helvetica','bold'); pdf.setFontSize(16);
         const nomeLinhas = pdf.splitTextToSize(aluna.nome, 124);
         pdf.text(nomeLinhas.slice(0,2),29,70);
         pdf.setFont('helvetica','italic'); pdf.setFontSize(9); pdf.setTextColor(116,75,80); pdf.text(`Período: ${inicio.split('-').reverse().join('/')} a ${fim.split('-').reverse().join('/')}`,29,81);
