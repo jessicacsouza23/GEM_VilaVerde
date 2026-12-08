@@ -1688,7 +1688,11 @@ async function renderProvas(content) {
           return canvas.toDataURL("image/png");
         } catch (_) { return null; }
       })();
-      const desenharDetalhesMusicais = () => { pdf.setFillColor(255,211,220); pdf.ellipse(26,184,7,4,'F'); pdf.ellipse(271,184,7,4,'F'); };
+      const desenharDetalhesMusicais = () => {
+        pdf.setDrawColor(247,183,62); pdf.setLineWidth(.35); [18,21,24,27,30].forEach(y => pdf.line(245,y,279,y));
+        [[254,24],[267,30]].forEach(([x,y]) => { pdf.setFillColor(235,105,132); pdf.ellipse(x,y,2.1,1.45,'F'); pdf.setDrawColor(197,121,14); pdf.line(x+2,y,x+2,y-11); });
+        pdf.setFillColor(255,211,220); pdf.ellipse(26,184,7,4,'F'); pdf.ellipse(271,184,7,4,'F');
+      };
       const medalha = mediaGeral => mediaGeral === null ? {nome:'Aguardando',cor:[116,103,110]} : mediaGeral >= 8 ? {nome:'OURO — Excelente',cor:[202,132,17]} : mediaGeral >= 6 ? {nome:'PRATA — Bom',cor:[114,119,132]} : {nome:'BRONZE — Em desenvolvimento',cor:[166,98,48]};
       alunas.forEach((aluna, indice) => {
         if (indice) pdf.addPage();
