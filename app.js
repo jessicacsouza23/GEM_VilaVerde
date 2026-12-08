@@ -1682,18 +1682,20 @@ async function renderProvas(content) {
           const urlTemporaria = URL.createObjectURL(await resposta.blob());
           const imagem = await new Promise((resolve, reject) => { const elemento = new Image(); elemento.onload = () => resolve(elemento); elemento.onerror = reject; elemento.src = urlTemporaria; });
           const canvas = document.createElement("canvas"); canvas.width = 320; canvas.height = 320;
-          canvas.getContext("2d").drawImage(imagem, 0, 0, 320, 320); URL.revokeObjectURL(urlTemporaria);
+          const proporcao = Math.min(320 / Math.max(imagem.naturalWidth, 1), 320 / Math.max(imagem.naturalHeight, 1));
+          const largura = imagem.naturalWidth * proporcao, altura = imagem.naturalHeight * proporcao;
+          canvas.getContext("2d").drawImage(imagem, (320 - largura) / 2, (320 - altura) / 2, largura, altura); URL.revokeObjectURL(urlTemporaria);
           return canvas.toDataURL("image/png");
         } catch (_) { return null; }
       })();
-      const desenharDetalhesMusicais = () => { pdf.setDrawColor(247,183,62); pdf.setLineWidth(.35); [18,21,24,27,30].forEach(y=>pdf.line(18,y,52,y)); [18,21,24,27,30].forEach(y=>pdf.line(245,y,279,y)); [[32,27],[42,21],[254,24],[267,30]].forEach(([x,y])=>{pdf.setFillColor(235,105,132);pdf.ellipse(x,y,2.1,1.45,'F');pdf.setDrawColor(197,121,14);pdf.line(x+2,y,x+2,y-11);}); pdf.setFillColor(255,211,220);pdf.ellipse(26,184,7,4,'F');pdf.ellipse(271,184,7,4,'F'); };
+      const desenharDetalhesMusicais = () => { pdf.setFillColor(255,211,220); pdf.ellipse(26,184,7,4,'F'); pdf.ellipse(271,184,7,4,'F'); };
       const medalha = mediaGeral => mediaGeral === null ? {nome:'Aguardando',cor:[116,103,110]} : mediaGeral >= 8 ? {nome:'OURO — Excelente',cor:[202,132,17]} : mediaGeral >= 6 ? {nome:'PRATA — Bom',cor:[114,119,132]} : {nome:'BRONZE — Em desenvolvimento',cor:[166,98,48]};
       alunas.forEach((aluna, indice) => {
         if (indice) pdf.addPage();
         pdf.setFillColor(255,249,250); pdf.rect(0,0,297,210,'F');
         pdf.setDrawColor(255,131,158); pdf.setLineWidth(.8); pdf.roundedRect(9,9,279,192,4,4,'S');
         desenharDetalhesMusicais();
-        if (logoPdf) { pdf.setFillColor(255,255,255); pdf.setDrawColor(248,183,197); pdf.roundedRect(17,33,27,27,4,4,'FD'); pdf.addImage(logoPdf, 'PNG', 19.5, 35.5, 22, 22); }
+        if (logoPdf) { pdf.setFillColor(255,255,255); pdf.setDrawColor(248,183,197); pdf.roundedRect(17,16,40,40,4,4,'FD'); pdf.addImage(logoPdf, 'PNG', 19, 18, 36, 36); }
         pdf.setTextColor(226,84,116); pdf.setFont('ComicNeue','bold'); pdf.setFontSize(30);
         pdf.text('BOLETIM MUSICAL',148,39,{align:'center'});
         pdf.setTextColor(192,123,18); pdf.setFont('ComicNeue','italic'); pdf.setFontSize(20);
