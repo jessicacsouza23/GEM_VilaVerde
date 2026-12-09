@@ -29,11 +29,16 @@ create table if not exists public.contas_acesso (
 -- migration terminar. `create table if not exists` não acrescenta colunas em
 -- tabelas já existentes, por isso as garantimos explicitamente aqui.
 alter table public.contas_acesso
+  add column if not exists id uuid default gen_random_uuid(),
   add column if not exists trocar_senha_obrigatoria boolean not null default true,
   add column if not exists senha_alterada_em timestamptz,
   add column if not exists ultimo_login_em timestamptz,
   add column if not exists created_at timestamptz not null default now(),
   add column if not exists updated_at timestamptz not null default now();
+
+update public.contas_acesso set id = gen_random_uuid() where id is null;
+alter table public.contas_acesso alter column id set not null;
+create unique index if not exists contas_acesso_id_unico on public.contas_acesso (id);
 
 -- Versões parciais anteriores usaram perfis com maiúsculas. Padronizamos antes
 -- da importação para que a regra e o servidor trabalhem com um único formato.
@@ -176,6 +181,38 @@ $$;
 
 revoke all on function public.alterar_minha_senha_conta_acesso(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.alterar_minha_senha_conta_acesso(text, text, text, text) to service_role;
+
+create or replace function public.alterar_status_conta_acesso(p_perfil text, p_nome text, p_ativo boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.contas_acesso
+     set ativo = coalesce(p_ativo, true), updated_at = now()
+   where perfil = p_perfil and nome = trim(coalesce(p_nome, ''));
+  if not found then raise exception 'Conta de acesso não encontrada.' using errcode = 'P0002'; end if;
+end;
+$$;
+
+revoke all on function public.alterar_status_conta_acesso(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.alterar_status_conta_acesso(text, text, boolean) to service_role;
+
+create or replace function public.excluir_conta_acesso(p_perfil text, p_nome text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.contas_acesso
+   where perfil = p_perfil and nome = trim(coalesce(p_nome, ''));
+end;
+$$;
+
+revoke all on function public.excluir_conta_acesso(text, text) from public, anon, authenticated;
+grant execute on function public.excluir_conta_acesso(text, text) to service_role;
 
 -- Importação inicial sem guardar novamente a senha em texto. Não usamos nomes
 -- como identificador: o login existente continua sendo a referência da conta.

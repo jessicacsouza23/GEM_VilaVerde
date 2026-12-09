@@ -69,13 +69,28 @@ module.exports = async function contasAcesso(request, response) {
     if (!acesso || !["Secretaria", "Master"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Somente a Secretaria pode gerenciar estes cadastros." });
     const tipo = request.body?.tipo;
     if (!["aluna", "professora"].includes(tipo)) return response.status(400).json({ error: "Tipo de pessoa inválido." });
+    const nomeAtual = String(request.body?.nomeAtual || request.body?.nome || "").trim();
+    const base = baseDaSessao(acesso);
+    const tabela = tipo === "aluna" ? "alunas" : "professoras";
+    if (acao === "alterar-status") {
+      if (!nomeAtual) return response.status(400).json({ error: "Pessoa inválida." });
+      const ativo = Boolean(request.body?.ativo);
+      await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(nomeAtual)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ativo }) });
+      await requisicao(base, "rpc/alterar_status_conta_acesso", { method: "POST", body: JSON.stringify({ p_perfil: tipo, p_nome: nomeAtual, p_ativo: ativo }) });
+      return response.status(200).json({ ok: true });
+    }
+    if (acao === "excluir-usuario") {
+      if (!nomeAtual) return response.status(400).json({ error: "Pessoa inválida." });
+      // A pessoa e o histórico permanecem. Só o acesso é removido: limpamos
+      // também o login legado para que ele não possa ser usado como atalho.
+      await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(nomeAtual)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ login: null, senha: null }) });
+      await requisicao(base, "rpc/excluir_conta_acesso", { method: "POST", body: JSON.stringify({ p_perfil: tipo, p_nome: nomeAtual }) });
+      return response.status(200).json({ ok: true });
+    }
     const dadosOriginais = request.body?.dados || {};
     const senha = dadosOriginais.senha == null ? "" : String(dadosOriginais.senha);
     if (senha && senha.length < 6) return response.status(400).json({ error: "A senha deve ter pelo menos 6 caracteres." });
     const dados = dadosPermitidos(tipo, dadosOriginais);
-    const base = baseDaSessao(acesso);
-    const tabela = tipo === "aluna" ? "alunas" : "professoras";
-    const nomeAtual = String(request.body?.nomeAtual || "").trim();
     // Algumas bases antigas do GEM não possuem a coluna `id` em alunas e
     // professoras. O nome já é único nesses cadastros e funciona em ambas as
     // estruturas, portanto não dependemos de um identificador inexistente.

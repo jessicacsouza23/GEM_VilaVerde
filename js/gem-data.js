@@ -628,7 +628,7 @@
     // No Vila Verde, novos cadastros e alterações de alunas/professoras passam
     // pela rota protegida. Ela grava o cadastro normal e a conta com hash no
     // mesmo fluxo, sem colocar a senha em texto na tabela da pessoa.
-    if (["aluna", "professora"].includes(tipo) && !contextoGem.externo && r2Habilitado) {
+    if (["aluna", "professora"].includes(tipo) && !contextoGem.externo && r2Habilitado && dados.nome && dados.login) {
       const resposta = await fetch("/api/contas-acesso", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tipo, dados, id: id || null, nomeAtual })
@@ -639,7 +639,7 @@
     }
     const banco = await obterCliente(); const tabela = ({ aluna: "alunas", professora: "professoras", secretaria: "secretarias" })[tipo];
     if (!tabela) throw new Error("Tipo de pessoa inválido.");
-    const consulta = id ? banco.from(tabela).update(dados).eq("id", id) : nomeAtual ? banco.from(tabela).update(dados).eq("nome", nomeAtual) : banco.from(tabela).insert(dados);
+    const consulta = nomeAtual ? banco.from(tabela).update(dados).eq("nome", nomeAtual) : id ? banco.from(tabela).update(dados).eq("id", id) : banco.from(tabela).insert(dados);
     const { error } = await consulta;
     if (error && tipo === 'aluna' && ['42703','PGRST204'].includes(error.code) && /comum|data_inicio/i.test(error.message || '')) throw new Error('Não foi possível salvar. Execute a migration 014_alunas_comum_data_inicio.sql no Supabase deste GEM para habilitar Comum e Data de início.');
     if (error) throw new Error(error.message || "Não foi possível salvar.");
@@ -652,6 +652,18 @@
     });
     const retorno = await resposta.json().catch(() => ({}));
     if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível alterar a senha.");
+  }
+
+  async function alterarStatusPessoa(tipo, nome, ativo) {
+    const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "alterar-status", tipo, nomeAtual: nome, ativo: Boolean(ativo) }) });
+    const retorno = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível alterar o acesso.");
+  }
+
+  async function excluirUsuarioAcesso(tipo, nome) {
+    const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "excluir-usuario", tipo, nomeAtual: nome }) });
+    const retorno = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível excluir o usuário de acesso.");
   }
 
   async function enviarFotoPessoa(tipo, arquivo) {
@@ -1689,7 +1701,7 @@
     return { data, total: salvos, justificadas: registros.filter(r=>r.status === 'Justificada').length, ausentes: registros.filter(r=>r.status === 'Ausente').length };
   }
 
-  window.GemData = { completarFaltasAntigas, consolidarChamadas, carregarIdentidade, enviarLogoGem, perfilSecretaria, salvarPerfilSecretaria, perfilProfessora, atualizarMinhaFotoProfessora, dadosMetodos, criarMetodo, removerMetodo, dadosVisaoGeral, dadosPessoas, fotosPessoas, dadosCoordenacoesProfessoras, definirCoordenadoraProfessora, professoraEhCoordenadora, salvarPessoa, alterarMinhaSenha, enviarFotoPessoa, dadosDocumentos, enviarDocumento, removerDocumento, urlDocumento, dadosProvas, criarProva, removerProva, salvarResponsaveisAvaliacao, salvarNotaAvaliacao, liberarBoletimAvaliacao, proximasAvaliacoes, dadosMensagens, enviarMensagem, dadosAnalitico, dadosExportacaoRelatorio, salvarObjetivoPedagogico, dadosCorrecoesLicoes, dadosAjustes, contarRegistrosOrfaos, limparRegistrosOrfaos, removerRegistroHistorico, dadosAuditoriaRodizio, atualizarCorrecaoLicao, criarCorrecaoLicao, dadosLogistica, salvarModeloLogistica, alterarStatusModelo, removerModeloLogistica, autenticar, encerrarSessao, iniciarSessaoR2, restaurarSessao, listarGems, criarGem, alterarStatusGem, removerGem, gemAtivo, dadosPlataformaMaster, dadosSecretariasGems, salvarSecretariaGem, agendaProfessora, salvarRegistroAula, salvarRegistrosPratica, exerciciosDaAula, registrosDaAula, contextoPratica, licoesPendentesProfessora, corrigirLicaoProfessora, dadosAluna, dadosEstudoAluna, salvarEstudoDiario, excluirEstudoDiario, marcarLicaoFeita, boletimAluna, dadosRodizio, dadosFolgas, salvarFolgas, modeloParaData, horarioDoBloco, dadosChamada, salvarChamada, salvarProfessorasFixas, salvarEscala, dataBr };
+  window.GemData = { completarFaltasAntigas, consolidarChamadas, carregarIdentidade, enviarLogoGem, perfilSecretaria, salvarPerfilSecretaria, perfilProfessora, atualizarMinhaFotoProfessora, dadosMetodos, criarMetodo, removerMetodo, dadosVisaoGeral, dadosPessoas, fotosPessoas, dadosCoordenacoesProfessoras, definirCoordenadoraProfessora, professoraEhCoordenadora, salvarPessoa, alterarMinhaSenha, alterarStatusPessoa, excluirUsuarioAcesso, enviarFotoPessoa, dadosDocumentos, enviarDocumento, removerDocumento, urlDocumento, dadosProvas, criarProva, removerProva, salvarResponsaveisAvaliacao, salvarNotaAvaliacao, liberarBoletimAvaliacao, proximasAvaliacoes, dadosMensagens, enviarMensagem, dadosAnalitico, dadosExportacaoRelatorio, salvarObjetivoPedagogico, dadosCorrecoesLicoes, dadosAjustes, contarRegistrosOrfaos, limparRegistrosOrfaos, removerRegistroHistorico, dadosAuditoriaRodizio, atualizarCorrecaoLicao, criarCorrecaoLicao, dadosLogistica, salvarModeloLogistica, alterarStatusModelo, removerModeloLogistica, autenticar, encerrarSessao, iniciarSessaoR2, restaurarSessao, listarGems, criarGem, alterarStatusGem, removerGem, gemAtivo, dadosPlataformaMaster, dadosSecretariasGems, salvarSecretariaGem, agendaProfessora, salvarRegistroAula, salvarRegistrosPratica, exerciciosDaAula, registrosDaAula, contextoPratica, licoesPendentesProfessora, corrigirLicaoProfessora, dadosAluna, dadosEstudoAluna, salvarEstudoDiario, excluirEstudoDiario, marcarLicaoFeita, boletimAluna, dadosRodizio, dadosFolgas, salvarFolgas, modeloParaData, horarioDoBloco, dadosChamada, salvarChamada, salvarProfessorasFixas, salvarEscala, dataBr };
   window.GemData.dadosResumoProfessora = dadosResumoProfessora;
   window.GemData.dadosImportacaoHistorico = dadosImportacaoHistorico;
   window.GemData.importarHistoricoAntigo = importarHistoricoAntigo;
