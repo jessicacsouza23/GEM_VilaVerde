@@ -83,7 +83,7 @@ function conectarSugestaoConteudo(material, conteudo, obterSugestao) {
 
 const navByRole = {
   Master: ["GEMs", "Secretarias dos GEMs", "Usuários mestres", "Visão da plataforma"],
-  Secretaria: ["Visão geral", "Planejamento e rodízio", "Folgas", "Turmas e pessoas", "Chamada", "Correção de lições", "Relatórios", "Analítico", "Documentos", "Provas", "Mensagens", "Logística", "Ajustes"],
+  Secretaria: ["Visão geral", "Planejamento e rodízio", "Folgas", "Turmas e pessoas", "Chamada", "Correção de lições", "Relatórios", "Analítico", "Documentos", "Provas", "Mensagens", "Logística", "Ajustes", "Minha senha"],
   Professora: ["Visão geral", "Minhas aulas", "Configurar Métodos", "Envio de documentos", "Provas", "Analítico IA", "Mensagens", "Minha senha"],
   Aluna: ["Minhas lições", "Boletim", "Documentos", "Mensagens", "Minha senha"]
 };
@@ -106,7 +106,7 @@ const $ = (selector) => document.querySelector(selector);
 let installPrompt;
 
 function paginasDoPerfil() {
-  if (state.trocarSenha && ["Aluna", "Professora"].includes(state.role)) return ["Minha senha"];
+  if (state.trocarSenha && ["Aluna", "Professora", "Secretaria"].includes(state.role)) return ["Minha senha"];
   const paginas = [...navByRole[state.role]];
   if (state.role === "Professora" && state.coordenadora) {
     paginas.push("Folgas", "Relatórios");
@@ -2549,8 +2549,25 @@ async function renderMasterUsuarios(content) {
 }
 
 async function renderMasterSecretarias(content) {
-  content.innerHTML = `<section class="intro-card"><p class="eyebrow">ADMINISTRAÇÃO DA PLATAFORMA</p><h2>Secretarias dos GEMs</h2><p>Cadastre e edite os acessos das Secretarias. Cada conta entra somente pelo link do GEM escolhido e recebe todas as telas administrativas daquela unidade.</p></section><section class="panel"><h3>Cadastrar usuária Secretaria</h3><div class="master-gem-form"><label>GEM<select id="secretaria-gem"></select></label><label>Nome completo<input id="secretaria-nome" placeholder="Ex.: Maria da Silva"></label><label>Usuário ou e-mail<input id="secretaria-login" autocomplete="username" placeholder="Ex.: maria ou maria@email.com"></label><label>Senha inicial<input id="secretaria-senha" type="password" autocomplete="new-password" placeholder="Mínimo de 6 caracteres"></label><button id="cadastrar-secretaria-gem" class="primary-action" type="button">Cadastrar Secretaria</button></div><p id="secretaria-gem-feedback" class="hidden" role="status"></p></section><section class="panel"><div class="section-title"><div><h3>Usuárias cadastradas</h3><p>Use Editar para alterar nome, usuário, senha ou bloquear o acesso sem apagar o histórico.</p></div><label>Filtrar por GEM<select id="filtro-secretaria-gem"><option value="">Todos os GEMs</option></select></label></div><div id="lista-secretarias-gems"><div class="empty">Carregando Secretarias...</div></div></section>`;
+  content.innerHTML = `<section class="intro-card"><p class="eyebrow">ADMINISTRAÇÃO DA PLATAFORMA</p><h2>Secretarias dos GEMs</h2><p>Cadastre e edite os acessos das Secretarias. Cada conta entra somente pelo link do GEM escolhido e recebe todas as telas administrativas daquela unidade.</p></section><section class="panel compact-panel"><h3>Recuperação de acesso — GEM Vila Verde</h3><p class="hint">Esta é a conta já existente da Coordenação. A Master pode somente redefinir a senha; os dados pedagógicos, as turmas e os registros não são alterados. No próximo acesso, a Secretaria deverá escolher uma senha pessoal.</p><div id="secretaria-vila-verde"><div class="empty">Carregando conta protegida...</div></div></section><section class="panel"><h3>Cadastrar usuária Secretaria</h3><div class="master-gem-form"><label>GEM<select id="secretaria-gem"></select></label><label>Nome completo<input id="secretaria-nome" placeholder="Ex.: Maria da Silva"></label><label>Usuário ou e-mail<input id="secretaria-login" autocomplete="username" placeholder="Ex.: maria ou maria@email.com"></label><label>Senha inicial<input id="secretaria-senha" type="password" autocomplete="new-password" placeholder="Mínimo de 6 caracteres"></label><button id="cadastrar-secretaria-gem" class="primary-action" type="button">Cadastrar Secretaria</button></div><p id="secretaria-gem-feedback" class="hidden" role="status"></p></section><section class="panel"><div class="section-title"><div><h3>Usuárias cadastradas</h3><p>Use Editar para alterar nome, usuário, senha ou bloquear o acesso sem apagar o histórico.</p></div><label>Filtrar por GEM<select id="filtro-secretaria-gem"><option value="">Todos os GEMs</option></select></label></div><div id="lista-secretarias-gems"><div class="empty">Carregando Secretarias...</div></div></section>`;
   const destino = $("#lista-secretarias-gems");
+  const recuperarVilaVerde = async () => {
+    const destinoVilaVerde = $("#secretaria-vila-verde");
+    try {
+      const secretaria = await window.GemData.dadosSecretariaVilaVerde();
+      destinoVilaVerde.innerHTML = `<div class="person-row person-card"><div><strong>${escapeHtml(secretaria.nome)}</strong><span>Usuário: ${escapeHtml(secretaria.login)} · ${secretaria.ativo ? "Acesso ativo" : "Acesso bloqueado"}</span></div></div><form id="form-redefinir-secretaria-vila-verde" class="master-gem-form"><label>Nova senha temporária<input id="senha-vila-verde" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirmar nova senha<input id="senha-vila-verde-confirmar" type="password" autocomplete="new-password" minlength="6" required></label><button class="secondary-action" type="submit">Redefinir senha da Secretaria</button></form><p id="senha-vila-verde-feedback" role="status"></p>`;
+      $("#form-redefinir-secretaria-vila-verde").addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        const botao = evento.currentTarget.querySelector("button"), feedback = $("#senha-vila-verde-feedback");
+        botao.disabled = true; feedback.textContent = "Redefinindo senha…";
+        try {
+          await window.GemData.redefinirSenhaSecretariaVilaVerde({ id: secretaria.id, senha: $("#senha-vila-verde").value, confirmarSenha: $("#senha-vila-verde-confirmar").value });
+          evento.currentTarget.reset(); feedback.innerHTML = `<span class="action-ok">Senha temporária definida. A Secretaria precisará trocá-la no próximo acesso.</span>`;
+        } catch (erro) { feedback.innerHTML = `<span class="action-error">${escapeHtml(mensagemErro(erro))}</span>`; }
+        botao.disabled = false;
+      });
+    } catch (erro) { destinoVilaVerde.innerHTML = `<div class="action-error">${escapeHtml(mensagemErro(erro))}</div>`; }
+  };
   let base = { gems: [], secretarias: [] };
   const nomeGem = (gemId) => base.gems.find((gem) => gem.id === gemId)?.nome || "GEM removido";
   const preencherSeletores = () => {
@@ -2576,6 +2593,7 @@ async function renderMasterSecretarias(content) {
     }));
   };
   try {
+    await recuperarVilaVerde();
     base = await window.GemData.dadosSecretariasGems();
     preencherSeletores(); mostrar();
     $("#filtro-secretaria-gem").addEventListener("change", mostrar);
@@ -2808,7 +2826,7 @@ function renderMinhaSenha(content) {
 async function renderPage() {
   $("#page-title").textContent = state.page;
   const content = $("#page-content");
-  if (["Aluna", "Professora"].includes(state.role) && state.page === "Minha senha") {
+  if (["Aluna", "Professora", "Secretaria"].includes(state.role) && state.page === "Minha senha") {
     renderMinhaSenha(content);
     return;
   }

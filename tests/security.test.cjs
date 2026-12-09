@@ -121,3 +121,23 @@ test('chamada segura exige Secretaria e valida alunas da escala', () => {
   assert.match(api, /acesso\.perfil !== "Secretaria"/);
   assert.match(api, /!alunas\.includes\(item\?\.aluna\)/);
 });
+test('cadastro de Secretaria usa sessão Master e RPC exclusiva do servidor', () => {
+  const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
+  const migration = fs.readFileSync(require.resolve('../supabase/migrations/025_secretarias_gems_pelo_servidor.sql'), 'utf8');
+  assert.match(api, /acao === "salvar-secretaria-gem"/);
+  assert.match(api, /acesso\.perfil !== "Master"/);
+  assert.match(api, /rpc\/salvar_secretaria_gem_servidor/);
+  assert.match(migration, /revoke all on function public\.salvar_secretaria_gem_servidor.*from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.salvar_secretaria_gem_servidor.*to service_role/i);
+});
+test('Master recupera somente a conta segura local da Secretaria', () => {
+  const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
+  const migration = fs.readFileSync(require.resolve('../supabase/migrations/026_recuperacao_secretaria_vila_verde.sql'), 'utf8');
+  assert.match(api, /acao === "listar-secretaria-vila-verde"/);
+  assert.match(api, /acao === "redefinir-senha-secretaria-vila-verde"/);
+  assert.match(api, /rpc\/redefinir_senha_secretaria_vila_verde_servidor/);
+  assert.match(migration, /perfil not in \('aluna', 'professora', 'secretaria'\)/);
+  assert.match(migration, /trocar_senha_obrigatoria = true/);
+  assert.match(migration, /revoke all on function public\.redefinir_senha_secretaria_vila_verde_servidor.*from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.redefinir_senha_secretaria_vila_verde_servidor.*to service_role/i);
+});

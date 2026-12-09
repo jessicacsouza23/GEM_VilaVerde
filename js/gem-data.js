@@ -373,9 +373,28 @@
     if (!gemId || !String(nome || "").trim() || !String(login || "").trim()) throw new Error("Escolha o GEM e informe nome e usuário da Secretaria.");
     if (!id && String(senha || "").length < 6) throw new Error("Informe uma senha inicial com pelo menos 6 caracteres.");
     if (id && senha && String(senha).length < 6) throw new Error("A nova senha deve ter pelo menos 6 caracteres.");
+    if (!contextoGem.externo && r2Habilitado) {
+      const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "salvar-secretaria-gem", id, gemId, nome: String(nome).trim(), login: String(login).trim().toLowerCase(), senha: String(senha || ""), ativo: Boolean(ativo) }) });
+      const retorno = await resposta.json().catch(() => ({}));
+      if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível salvar a Secretaria.");
+      return;
+    }
     const banco = await obterCliente();
     const { error } = await banco.rpc("salvar_secretaria_gem", { p_id: id, p_gem_id: gemId, p_nome: String(nome).trim(), p_login: String(login).trim().toLowerCase(), p_senha: String(senha || ""), p_ativo: Boolean(ativo) });
     if (error) throw new Error(error.message || "Não foi possível salvar a Secretaria.");
+  }
+
+  async function dadosSecretariaVilaVerde() {
+    const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "listar-secretaria-vila-verde" }) });
+    const retorno = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível carregar a conta da Secretaria do Vila Verde.");
+    return retorno.secretaria;
+  }
+
+  async function redefinirSenhaSecretariaVilaVerde({ id, senha, confirmarSenha }) {
+    const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "redefinir-senha-secretaria-vila-verde", id, senha: String(senha || ""), confirmarSenha: String(confirmarSenha || "") }) });
+    const retorno = await resposta.json().catch(() => ({}));
+    if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível redefinir a senha da Secretaria.");
   }
 
   function normalizar(texto) {
@@ -1721,7 +1740,7 @@
     return { data, total: salvos, justificadas: registros.filter(r=>r.status === 'Justificada').length, ausentes: registros.filter(r=>r.status === 'Ausente').length };
   }
 
-  window.GemData = { completarFaltasAntigas, consolidarChamadas, carregarIdentidade, enviarLogoGem, perfilSecretaria, salvarPerfilSecretaria, perfilProfessora, atualizarMinhaFotoProfessora, dadosMetodos, criarMetodo, removerMetodo, dadosVisaoGeral, dadosPessoas, fotosPessoas, dadosCoordenacoesProfessoras, definirCoordenadoraProfessora, professoraEhCoordenadora, salvarPessoa, alterarMinhaSenha, alterarStatusPessoa, excluirUsuarioAcesso, enviarFotoPessoa, dadosDocumentos, enviarDocumento, removerDocumento, urlDocumento, dadosProvas, criarProva, removerProva, salvarResponsaveisAvaliacao, salvarNotaAvaliacao, liberarBoletimAvaliacao, proximasAvaliacoes, dadosMensagens, enviarMensagem, dadosAnalitico, dadosExportacaoRelatorio, salvarObjetivoPedagogico, dadosCorrecoesLicoes, dadosAjustes, contarRegistrosOrfaos, limparRegistrosOrfaos, removerRegistroHistorico, dadosAuditoriaRodizio, atualizarCorrecaoLicao, criarCorrecaoLicao, dadosLogistica, salvarModeloLogistica, alterarStatusModelo, removerModeloLogistica, autenticar, encerrarSessao, iniciarSessaoR2, restaurarSessao, listarGems, criarGem, alterarStatusGem, removerGem, gemAtivo, dadosPlataformaMaster, dadosSecretariasGems, salvarSecretariaGem, agendaProfessora, salvarRegistroAula, salvarRegistrosPratica, exerciciosDaAula, registrosDaAula, contextoPratica, licoesPendentesProfessora, corrigirLicaoProfessora, dadosAluna, dadosEstudoAluna, salvarEstudoDiario, excluirEstudoDiario, marcarLicaoFeita, boletimAluna, dadosRodizio, dadosFolgas, salvarFolgas, modeloParaData, horarioDoBloco, dadosChamada, salvarChamada, salvarProfessorasFixas, salvarEscala, dataBr };
+  window.GemData = { completarFaltasAntigas, consolidarChamadas, carregarIdentidade, enviarLogoGem, perfilSecretaria, salvarPerfilSecretaria, perfilProfessora, atualizarMinhaFotoProfessora, dadosMetodos, criarMetodo, removerMetodo, dadosVisaoGeral, dadosPessoas, fotosPessoas, dadosCoordenacoesProfessoras, definirCoordenadoraProfessora, professoraEhCoordenadora, salvarPessoa, alterarMinhaSenha, alterarStatusPessoa, excluirUsuarioAcesso, enviarFotoPessoa, dadosDocumentos, enviarDocumento, removerDocumento, urlDocumento, dadosProvas, criarProva, removerProva, salvarResponsaveisAvaliacao, salvarNotaAvaliacao, liberarBoletimAvaliacao, proximasAvaliacoes, dadosMensagens, enviarMensagem, dadosAnalitico, dadosExportacaoRelatorio, salvarObjetivoPedagogico, dadosCorrecoesLicoes, dadosAjustes, contarRegistrosOrfaos, limparRegistrosOrfaos, removerRegistroHistorico, dadosAuditoriaRodizio, atualizarCorrecaoLicao, criarCorrecaoLicao, dadosLogistica, salvarModeloLogistica, alterarStatusModelo, removerModeloLogistica, autenticar, encerrarSessao, iniciarSessaoR2, restaurarSessao, listarGems, criarGem, alterarStatusGem, removerGem, gemAtivo, dadosPlataformaMaster, dadosSecretariasGems, salvarSecretariaGem, dadosSecretariaVilaVerde, redefinirSenhaSecretariaVilaVerde, agendaProfessora, salvarRegistroAula, salvarRegistrosPratica, exerciciosDaAula, registrosDaAula, contextoPratica, licoesPendentesProfessora, corrigirLicaoProfessora, dadosAluna, dadosEstudoAluna, salvarEstudoDiario, excluirEstudoDiario, marcarLicaoFeita, boletimAluna, dadosRodizio, dadosFolgas, salvarFolgas, modeloParaData, horarioDoBloco, dadosChamada, salvarChamada, salvarProfessorasFixas, salvarEscala, dataBr };
   window.GemData.dadosResumoProfessora = dadosResumoProfessora;
   window.GemData.dadosImportacaoHistorico = dadosImportacaoHistorico;
   window.GemData.importarHistoricoAntigo = importarHistoricoAntigo;

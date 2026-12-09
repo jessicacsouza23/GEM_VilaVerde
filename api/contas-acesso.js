@@ -62,6 +62,36 @@ module.exports = async function contasAcesso(request, response) {
   const acesso = sessao(request);
   try {
     const acao = String(request.body?.acao || "cadastro");
+    if (acao === "salvar-secretaria-gem") {
+      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode gerenciar Secretarias." : "Entre novamente como Master para salvar a Secretaria." });
+      const id = request.body?.id || null;
+      const gemId = String(request.body?.gemId || "").trim();
+      const nome = String(request.body?.nome || "").trim();
+      const login = String(request.body?.login || "").trim().toLowerCase();
+      const senha = String(request.body?.senha || "");
+      if (!gemId || !nome || !login) return response.status(400).json({ error: "Escolha o GEM e informe nome e usuário da Secretaria." });
+      if (!id && senha.length < 6) return response.status(400).json({ error: "Informe uma senha inicial com pelo menos 6 caracteres." });
+      if (id && senha && senha.length < 6) return response.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres." });
+      const base = configuracaoPrincipal();
+      await requisicao(base, "rpc/salvar_secretaria_gem_servidor", { method: "POST", body: JSON.stringify({ p_id: id, p_gem_id: gemId, p_nome: nome, p_login: login, p_senha: senha, p_ativo: request.body?.ativo !== false }) });
+      return response.status(200).json({ ok: true });
+    }
+    if (acao === "listar-secretaria-vila-verde") {
+      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode consultar a recuperação da Secretaria." : "Entre novamente como Master para consultar a Secretaria." });
+      const contas = await requisicao(configuracaoPrincipal(), "contas_acesso?perfil=eq.secretaria&select=id,nome,login,ativo&order=created_at.asc&limit=2");
+      if (contas.length !== 1) return response.status(409).json({ error: contas.length ? "Há mais de uma conta de Secretaria no Vila Verde. A recuperação foi bloqueada para evitar alterar a conta errada." : "A conta segura da Secretaria do Vila Verde não foi encontrada." });
+      return response.status(200).json({ ok: true, secretaria: contas[0] });
+    }
+    if (acao === "redefinir-senha-secretaria-vila-verde") {
+      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode redefinir a senha da Secretaria." : "Entre novamente como Master para redefinir a senha." });
+      const id = String(request.body?.id || "").trim();
+      const senha = String(request.body?.senha || "");
+      const confirmar = String(request.body?.confirmarSenha || "");
+      if (!id || senha.length < 6) return response.status(400).json({ error: "Informe uma nova senha com pelo menos 6 caracteres." });
+      if (senha !== confirmar) return response.status(400).json({ error: "A confirmação da nova senha não confere." });
+      await requisicao(configuracaoPrincipal(), "rpc/redefinir_senha_secretaria_vila_verde_servidor", { method: "POST", body: JSON.stringify({ p_id: id, p_senha: senha }) });
+      return response.status(200).json({ ok: true });
+    }
     if (["chamada-listar", "chamada-salvar"].includes(acao)) {
       if (!acesso || acesso.perfil !== "Secretaria") return response.status(acesso ? 403 : 401).json({ error: "Somente a Secretaria pode acessar a chamada." });
       const data = dataBr(request.body?.data);
@@ -102,7 +132,7 @@ module.exports = async function contasAcesso(request, response) {
       });
     }
     if (acao === "alterar-minha-senha") {
-      if (!acesso || !["Aluna", "Professora"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Entre novamente para alterar sua senha." });
+      if (!acesso || !["Aluna", "Professora", "Secretaria"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Entre novamente para alterar sua senha." });
       const senhaAtual = String(request.body?.senhaAtual || ""), senhaNova = String(request.body?.senhaNova || ""), confirmar = String(request.body?.confirmarSenha || "");
       if (!senhaAtual || senhaNova.length < 6) return response.status(400).json({ error: "Informe a senha atual e uma nova senha com pelo menos 6 caracteres." });
       if (senhaNova !== confirmar) return response.status(400).json({ error: "A confirmação da nova senha não confere." });
