@@ -82,7 +82,7 @@ function conectarSugestaoConteudo(material, conteudo, obterSugestao) {
 }
 
 const navByRole = {
-  Master: ["GEMs", "Secretarias dos GEMs", "Usuários mestres", "Visão da plataforma"],
+  Master: ["GEMs", "Secretarias dos GEMs", "Visão da plataforma"],
   Secretaria: ["Visão geral", "Planejamento e rodízio", "Folgas", "Turmas e pessoas", "Chamada", "Correção de lições", "Relatórios", "Analítico", "Documentos", "Provas", "Mensagens", "Logística", "Ajustes", "Minha senha"],
   Professora: ["Visão geral", "Minhas aulas", "Configurar Métodos", "Envio de documentos", "Provas", "Analítico IA", "Mensagens", "Minha senha"],
   Aluna: ["Minhas lições", "Boletim", "Documentos", "Mensagens", "Minha senha"]
