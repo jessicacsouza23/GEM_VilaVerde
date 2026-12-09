@@ -30,6 +30,8 @@ $$;
 
 -- Somente as senhas antigas em texto são removidas. Os logins e todos os
 -- demais dados continuam nas mesmas tabelas.
+alter table public.alunas alter column senha drop not null;
+alter table public.professoras alter column senha drop not null;
 update public.alunas set senha = null where senha is not null;
 update public.professoras set senha = null where senha is not null;
 
