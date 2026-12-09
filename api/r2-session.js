@@ -168,6 +168,9 @@ module.exports = async function r2Session(request, response) {
       definirCookie(response, criarSessao({ nome: contaSecretaria.nome || "Coordenação", perfil: "Secretaria", gem: "vila-verde" }));
       return response.status(200).json({ enabled: configurado(), session: true, nome: contaSecretaria.nome || "Coordenação", perfil: "Secretaria", gem: "vila-verde", externo: false });
     }
+    // Quando a migration 020 existe, alunas e professoras só podem entrar
+    // pela conta com hash bcrypt. Não recorremos mais à senha em texto.
+    if (contaSegura.disponivel) return response.status(401).json({ error: "Credenciais inválidas." });
     const pessoas = await supabaseRpc("validar_acesso_gem_pessoas", { p_login: login, p_senha: senha });
     const conta = pessoas?.[0];
     if (!conta) return response.status(401).json({ error: "Credenciais inválidas." });

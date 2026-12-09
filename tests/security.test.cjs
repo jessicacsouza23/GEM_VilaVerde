@@ -96,3 +96,10 @@ test('migration de contas protege hashes e não libera validação ao navegador'
   assert.match(migration, /grant execute on function public\.alterar_minha_senha_conta_acesso\(text, text, text, text\) to service_role/i);
   assert.match(fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8'), /Somente a Secretaria pode gerenciar estes cadastros/);
 });
+test('corte legado remove somente senhas e revoga o login público antigo', () => {
+  const migration = fs.readFileSync(require.resolve('../supabase/migrations/023_encerrar_senhas_legadas.sql'), 'utf8');
+  assert.match(migration, /update public\.alunas set senha = null/i);
+  assert.match(migration, /update public\.professoras set senha = null/i);
+  assert.match(migration, /revoke all on function public\.validar_acesso_gem_pessoas\(text, text\) from public, anon, authenticated/i);
+  assert.doesNotMatch(migration, /delete\s+from\s+public\.(alunas|professoras)/i);
+});
