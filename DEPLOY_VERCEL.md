@@ -11,7 +11,13 @@ esta pasta.
 3. Em **Environment Variables**, cadastre para Production e Preview:
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
-4. Clique em **Deploy**.
+4. Para cada GEM externo com contas seguras e estudo em casa, acrescente os
+   respectivos objetos às variáveis Secret `GEM_CONTAS_BASES` e
+   `GEM_ESTUDOS_BASES`. Cada entrada usa o slug da unidade e contém somente a
+   URL e a `serviceRoleKey` daquela própria base. Exemplo de formato:
+   `{"gem-central":{"url":"https://projeto.supabase.co","serviceRoleKey":"CHAVE_PRIVADA"}}`.
+   Nunca use a chave de uma unidade em outra e nunca publique essa variável.
+5. Clique em **Deploy**.
 
 Depois disso, todo push para o Git publica uma versão nova do aplicativo. O
 Vercel fornece um endereço HTTPS; nele, o botão **Instalar aplicativo** ficará

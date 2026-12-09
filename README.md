@@ -50,24 +50,32 @@ aplicativo, sem escolher “entrar como”.
 
 O Vila Verde continua na base atual, sem mexer no Streamlit. Para uma unidade
 nova, a Master cria primeiro um projeto Supabase **separado**. No SQL Editor
-desse projeto novo, execute primeiro `supabase/migrations/012_base_pedagogica_novo_gem.sql`
-e depois `supabase/migrations/001_validar_login_professoras_alunas.sql`. A
-primeira cria todas as tabelas pedagógicas vazias; a segunda ativa o login de
-professoras e alunas. Depois, no login Master do Vila Verde, informe no cadastro
-do GEM novo:
+desse projeto novo, execute nesta ordem `supabase/migrations/012_base_pedagogica_novo_gem.sql`,
+`001_validar_login_professoras_alunas.sql`, `014_alunas_comum_data_inicio.sql`,
+`015_gabaritos_solfejo_melodico.sql`, `017_boletins_liberacao_duas_professoras.sql`,
+`018_observacoes_notas_avaliacoes.sql`, `019_validar_notas_avaliacoes.sql`,
+`020_contas_acesso_seguras.sql`, `023_encerrar_senhas_legadas.sql` e
+`024_bloquear_senhas_em_texto.sql`. A primeira cria as tabelas pedagógicas
+vazias; as demais completam os recursos atuais de boletim e de contas seguras.
+Depois, no login Master do Vila Verde, informe no cadastro do GEM novo:
 
 - nome e identificador;
 - URL do projeto Supabase novo;
 - chave pública `anon` desse projeto.
 
-O sistema gera um link como `https://seu-app.vercel.app/?gem=gem-central`.
+Antes de criar pessoas, configure na Vercel as variáveis privadas
+`GEM_CONTAS_BASES` e `GEM_ESTUDOS_BASES` com a URL e a `serviceRoleKey` da
+nova unidade, usando o seu slug como chave. A `service_role` nunca deve ser
+colocada no cadastro Master, no navegador ou no Git. O sistema gera um link como `https://seu-app.vercel.app/?gem=gem-central`.
 Esse endereço abre o aplicativo conectado somente à base daquela unidade. A
 chave `anon` é pública por definição do Supabase; as políticas RLS da base de
 cada GEM continuam sendo responsáveis pela proteção dos dados.
 
 O perfil atual suportado é `gem-pwa-v1`. Não é necessário copiar os dados do
 Vila Verde: a migration 012 já prepara o mesmo esquema funcional, vazio, para
-a nova unidade. Uma unidade com tabelas totalmente diferentes precisa de um
+a nova unidade. A migration `016_importacao_historico.sql` é opcional e só deve
+ser executada quando houver planilhas antigas para importar. A migration 021
+é exclusiva para bases antigas já migradas. Uma unidade com tabelas totalmente diferentes precisa de um
 perfil/adaptador próprio antes de ser ativada.
 
 As integrações de servidor já configuradas para o Vila Verde (R2, IA e
