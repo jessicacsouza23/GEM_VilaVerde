@@ -73,3 +73,24 @@ test('service worker não recupera API/foto privada de cache', async () => {
     assert.equal(requisicoes.at(-1).cache, 'no-store');
   }
 });
+test('Vercel entrega cabeçalhos de proteção para a interface', () => {
+  const configuracao = JSON.parse(fs.readFileSync(require.resolve('../vercel.json'), 'utf8'));
+  const publico = configuracao.headers.find(item => item.source === '/:path*')?.headers || [];
+  const valor = nome => publico.find(item => item.key === nome)?.value || '';
+  assert.match(valor('Content-Security-Policy'), /default-src 'self'/);
+  assert.match(valor('Content-Security-Policy'), /frame-ancestors 'none'/);
+  assert.equal(valor('X-Frame-Options'), 'DENY');
+  assert.match(valor('Permissions-Policy'), /camera=\(\)/);
+  assert.match(valor('Strict-Transport-Security'), /max-age=/);
+});
+test('migration de contas protege hashes e não libera validação ao navegador', () => {
+  const migration = fs.readFileSync(require.resolve('../supabase/migrations/020_contas_acesso_seguras.sql'), 'utf8');
+  assert.match(migration, /senha_hash text not null/);
+  assert.match(migration, /alter table public\.contas_acesso enable row level security/i);
+  assert.match(migration, /revoke all on table public\.contas_acesso from anon, authenticated/i);
+  assert.match(migration, /revoke all on function public\.validar_conta_acesso\(text, text\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.validar_conta_acesso\(text, text\) to service_role/i);
+  assert.match(migration, /revoke all on function public\.salvar_conta_acesso\(text, text, text, text, text, boolean\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.salvar_conta_acesso\(text, text, text, text, text, boolean\) to service_role/i);
+  assert.match(fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8'), /Somente a Secretaria pode gerenciar estes cadastros/);
+});

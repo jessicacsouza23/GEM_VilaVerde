@@ -183,6 +183,28 @@
     const usuario = String(login || "").trim().toLowerCase();
     if (!usuario || !senha) throw new Error("Informe usuário e senha.");
 
+    // A validação passa primeiro pelo servidor. Assim, quando a sessão segura
+    // estiver configurada, a senha não é mais enviada diretamente pelo navegador
+    // às RPCs públicas legadas. O fallback existe só para instalações antigas que
+    // ainda não têm SESSION_SECRET/R2 configurados.
+    try {
+      const resposta = await fetch("/api/r2-session", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: usuario, senha: String(senha), gem: contextoGem.slug })
+      });
+      const dados = await resposta.json().catch(() => ({}));
+      r2Habilitado = Boolean(dados.enabled);
+      if (resposta.ok && dados.session && ["Master", "Secretaria", "Professora", "Aluna"].includes(dados.perfil || "")) {
+        return { role: dados.perfil, name: dados.nome || "", gem: contextoGem.nome, externo: Boolean(dados.externo), trocarSenha: Boolean(dados.trocarSenha), sessaoServidor: true };
+      }
+      // Se o servidor seguro respondeu, inclusive para uma credencial inválida,
+      // não voltamos a expor a senha em uma chamada direta ao Supabase.
+      if (dados.enabled || resposta.status !== 200) throw new Error(dados.error || "Usuário ou senha inválidos.");
+    } catch (erro) {
+      if (erro?.message && !/fetch|network/i.test(erro.message)) throw erro;
+      // Instalações sem a rota/Vercel continuam funcionando até a configuração.
+    }
+
     // As Secretarias de unidades novas são administradas pela Master na base
     // central. Depois do login, elas continuam usando exclusivamente os dados
     // pedagógicos da base do GEM selecionado.
@@ -602,6 +624,18 @@
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data_inicio) || !Number.isFinite(data.getTime()) || data.toISOString().slice(0,10) !== dados.data_inicio) throw new Error('Informe uma data de início válida ou deixe o campo vazio.');
         }
       }
+    }
+    // No Vila Verde, novos cadastros e alterações de alunas/professoras passam
+    // pela rota protegida. Ela grava o cadastro normal e a conta com hash no
+    // mesmo fluxo, sem colocar a senha em texto na tabela da pessoa.
+    if (["aluna", "professora"].includes(tipo) && !contextoGem.externo && r2Habilitado) {
+      const resposta = await fetch("/api/contas-acesso", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tipo, dados, id: id || null, nomeAtual })
+      });
+      const retorno = await resposta.json().catch(() => ({}));
+      if (resposta.ok && retorno.ok) return;
+      throw new Error(retorno.error || "Não foi possível salvar o cadastro com segurança.");
     }
     const banco = await obterCliente(); const tabela = ({ aluna: "alunas", professora: "professoras", secretaria: "secretarias" })[tipo];
     if (!tabela) throw new Error("Tipo de pessoa inválido.");

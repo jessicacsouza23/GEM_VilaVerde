@@ -260,3 +260,5 @@ create policy "pwa arquivos do gem" on storage.objects
 
 -- Execute depois a migration 001_validar_login_professoras_alunas.sql nesta
 -- mesma base para ativar o login de professoras e alunas.
+-- Para novas unidades, execute também 020_contas_acesso_seguras.sql e use a
+-- rota de sessão do servidor antes de remover este acesso legado.

@@ -10,6 +10,22 @@ async function supabaseRpc(nome, parametros) {
   return resposta.json();
 }
 
+// Durante a transição, alguns GEMs ainda não terão a tabela de contas
+// seguras. Essa variante diferencia uma migration ausente de uma credencial
+// inválida: somente o primeiro caso pode usar o login legado como ponte.
+async function supabaseRpcOpcional(nome, parametros) {
+  const url = process.env.SUPABASE_URL, chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !chave) throw new Error("SUPABASE_SERVICE_ROLE_KEY ausente.");
+  const resposta = await fetch(`${url}/rest/v1/rpc/${nome}`, {
+    method: "POST", headers: { apikey: chave, Authorization: `Bearer ${chave}`, "Content-Type": "application/json" }, body: JSON.stringify(parametros)
+  });
+  const corpo = await resposta.json().catch(() => ({}));
+  if (resposta.ok) return { disponivel: true, data: corpo };
+  // PostgREST retorna PGRST202 quando a RPC ainda não existe no schema cache.
+  if (resposta.status === 404 || corpo?.code === "PGRST202") return { disponivel: false, data: [] };
+  throw new Error("Não foi possível validar as credenciais.");
+}
+
 function slugValido(valor) {
   const slug = String(valor || "").trim().toLowerCase();
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null;
@@ -84,6 +100,21 @@ async function validarSecretariaDaPlataforma(slug, login, senha) {
   }
 }
 
+async function validarContaSeguraLocal(login, senha) {
+  const resultado = await supabaseRpcOpcional("validar_conta_acesso", { p_login: login, p_senha: senha });
+  if (!resultado.disponivel) return { disponivel: false, conta: null };
+  const conta = resultado.data?.[0];
+  if (!conta) return { disponivel: true, conta: null };
+  return {
+    disponivel: true,
+    conta: {
+      nome: conta.nome,
+      perfil: conta.perfil === "professora" ? "Professora" : conta.perfil === "secretaria" ? "Secretaria" : "Aluna",
+      trocarSenha: Boolean(conta.trocar_senha_obrigatoria)
+    }
+  };
+}
+
 module.exports = async function r2Session(request, response) {
   response.setHeader("Cache-Control", "private, no-store");
   if (!origemPermitida(request)) return response.status(403).json({ error: "Origem não permitida." });
@@ -109,31 +140,38 @@ module.exports = async function r2Session(request, response) {
       const secretaria = await validarSecretariaDaPlataforma(slug, login, senha);
       if (secretaria) {
         definirCookie(response, criarSessao({ nome: secretaria.nome || "Coordenação", perfil: "Secretaria", gem: slug, externo: true }));
-        return response.status(200).json({ enabled: configurado(), session: true, gem: slug, externo: true });
+        return response.status(200).json({ enabled: configurado(), session: true, nome: secretaria.nome || "Coordenação", perfil: "Secretaria", gem: slug, externo: true });
       }
       const contaExterna = await validarNoGemExterno(slug, login, senha);
       if (!contaExterna) return response.status(401).json({ error: "Credenciais inválidas." });
       definirCookie(response, criarSessao({ nome: contaExterna.nome, perfil: contaExterna.perfil, gem: slug, externo: true }));
-      return response.status(200).json({ enabled: configurado(), session: true, gem: slug, externo: true });
+      return response.status(200).json({ enabled: configurado(), session: true, nome: contaExterna.nome, perfil: contaExterna.perfil, gem: slug, externo: true });
     }
     const emailMaster = login === "master" ? "jessicavitorioit@gmail.com" : login;
     if (emailMaster.includes("@")) {
       const master = await validarMaster(emailMaster, senha);
       if (master) {
         definirCookie(response, criarSessao({ nome: master.nome || "Master", perfil: "Master", gem: "vila-verde" }));
-        return response.status(200).json({ enabled: configurado(), session: true, gem: "vila-verde", externo: false });
+        return response.status(200).json({ enabled: configurado(), session: true, nome: master.nome || "Master", perfil: "Master", gem: "vila-verde", externo: false });
       }
     }
+    const contaSegura = await validarContaSeguraLocal(login, senha);
+    if (contaSegura.conta) {
+      definirCookie(response, criarSessao({ nome: contaSegura.conta.nome, perfil: contaSegura.conta.perfil, gem: "vila-verde" }));
+      return response.status(200).json({ enabled: configurado(), session: true, nome: contaSegura.conta.nome, perfil: contaSegura.conta.perfil, gem: "vila-verde", externo: false, trocarSenha: contaSegura.conta.trocarSenha });
+    }
+    // A ponte permanece temporariamente apenas para contas que ainda não foram
+    // migradas. A migration 020 elimina essa dependência para alunas e professoras.
     const secretaria = await supabaseRpc("validar_acesso", { p_login: login, p_senha: senha });
     const contaSecretaria = secretaria?.[0];
     if (contaSecretaria?.perfil === "secretaria") {
       definirCookie(response, criarSessao({ nome: contaSecretaria.nome || "Coordenação", perfil: "Secretaria", gem: "vila-verde" }));
-      return response.status(200).json({ enabled: configurado(), session: true, gem: "vila-verde", externo: false });
+      return response.status(200).json({ enabled: configurado(), session: true, nome: contaSecretaria.nome || "Coordenação", perfil: "Secretaria", gem: "vila-verde", externo: false });
     }
     const pessoas = await supabaseRpc("validar_acesso_gem_pessoas", { p_login: login, p_senha: senha });
     const conta = pessoas?.[0];
     if (!conta) return response.status(401).json({ error: "Credenciais inválidas." });
     definirCookie(response, criarSessao({ nome: conta.nome, perfil: conta.perfil === "professora" ? "Professora" : "Aluna", gem: "vila-verde" }));
-    return response.status(200).json({ enabled: configurado(), session: true, gem: "vila-verde", externo: false });
+    return response.status(200).json({ enabled: configurado(), session: true, nome: conta.nome, perfil: conta.perfil === "professora" ? "Professora" : "Aluna", gem: "vila-verde", externo: false });
   } catch (_) { return response.status(401).json({ error: "Não foi possível validar a sessão." }); }
 };
