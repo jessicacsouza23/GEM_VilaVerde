@@ -76,6 +76,15 @@ module.exports = async function contasAcesso(request, response) {
       await requisicao(base, "rpc/salvar_secretaria_gem_servidor", { method: "POST", body: JSON.stringify({ p_id: id, p_gem_id: gemId, p_nome: nome, p_login: login, p_senha: senha, p_ativo: request.body?.ativo !== false }) });
       return response.status(200).json({ ok: true });
     }
+    if (acao === "listar-secretarias-gems") {
+      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode consultar as Secretarias." : "Entre novamente como Master para consultar as Secretarias." });
+      const base = configuracaoPrincipal();
+      const [gems, secretarias] = await Promise.all([
+        requisicao(base, "gems?select=id,nome,slug,ativo&order=nome.asc"),
+        requisicao(base, "gem_secretarias?select=id,gem_id,nome,login,ativo,created_at&order=nome.asc")
+      ]);
+      return response.status(200).json({ ok: true, gems, secretarias });
+    }
     if (acao === "listar-secretaria-vila-verde") {
       if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode consultar a recuperação da Secretaria." : "Entre novamente como Master para consultar a Secretaria." });
       const contas = await requisicao(configuracaoPrincipal(), "contas_acesso?perfil=eq.secretaria&select=id,nome,login,ativo&order=created_at.asc&limit=2");

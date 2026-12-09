@@ -125,6 +125,7 @@ test('cadastro de Secretaria usa sessão Master e RPC exclusiva do servidor', ()
   const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
   const migration = fs.readFileSync(require.resolve('../supabase/migrations/025_secretarias_gems_pelo_servidor.sql'), 'utf8');
   assert.match(api, /acao === "salvar-secretaria-gem"/);
+  assert.match(api, /acao === "listar-secretarias-gems"/);
   assert.match(api, /acesso\.perfil !== "Master"/);
   assert.match(api, /rpc\/salvar_secretaria_gem_servidor/);
   assert.match(migration, /revoke all on function public\.salvar_secretaria_gem_servidor.*from public, anon, authenticated/i);

@@ -359,6 +359,15 @@
   }
 
   async function dadosSecretariasGems() {
+    // A sessão Master é HttpOnly e não precisa (nem deve) virar uma sessão
+    // Supabase no navegador. Por isso a relação é lida pelo servidor, que
+    // valida o papel Master antes de consultar a base principal.
+    if (!contextoGem.externo) {
+      const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "listar-secretarias-gems" }) });
+      const retorno = await resposta.json().catch(() => ({}));
+      if (!resposta.ok || !retorno.ok) throw new Error(retorno.error || "Não foi possível carregar as Secretarias dos GEMs.");
+      return { gems: retorno.gems || [], secretarias: retorno.secretarias || [] };
+    }
     const banco = await obterCliente();
     const [gems, secretarias] = await Promise.all([
       banco.from("gems").select("id,nome,slug,ativo").order("nome"),
