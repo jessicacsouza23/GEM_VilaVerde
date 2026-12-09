@@ -82,14 +82,15 @@ module.exports = async function contasAcesso(request, response) {
       if (contas.length !== 1) return response.status(409).json({ error: contas.length ? "Há mais de uma conta de Secretaria no Vila Verde. A recuperação foi bloqueada para evitar alterar a conta errada." : "A conta segura da Secretaria do Vila Verde não foi encontrada." });
       return response.status(200).json({ ok: true, secretaria: contas[0] });
     }
-    if (acao === "redefinir-senha-secretaria-vila-verde") {
-      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode redefinir a senha da Secretaria." : "Entre novamente como Master para redefinir a senha." });
+    if (acao === "salvar-secretaria-vila-verde") {
+      if (!acesso || acesso.perfil !== "Master") return response.status(acesso ? 403 : 401).json({ error: acesso ? "Apenas a conta Master pode alterar a Secretaria." : "Entre novamente como Master para alterar a Secretaria." });
       const id = String(request.body?.id || "").trim();
+      const nome = String(request.body?.nome || "").trim();
+      const login = String(request.body?.login || "").trim().toLowerCase();
       const senha = String(request.body?.senha || "");
-      const confirmar = String(request.body?.confirmarSenha || "");
-      if (!id || senha.length < 6) return response.status(400).json({ error: "Informe uma nova senha com pelo menos 6 caracteres." });
-      if (senha !== confirmar) return response.status(400).json({ error: "A confirmação da nova senha não confere." });
-      await requisicao(configuracaoPrincipal(), "rpc/redefinir_senha_secretaria_vila_verde_servidor", { method: "POST", body: JSON.stringify({ p_id: id, p_senha: senha }) });
+      if (!id || !nome || login.length < 3 || login.length > 80) return response.status(400).json({ error: "Informe nome e um usuário entre 3 e 80 caracteres." });
+      if (senha && senha.length < 6) return response.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres." });
+      await requisicao(configuracaoPrincipal(), "rpc/salvar_secretaria_vila_verde_servidor", { method: "POST", body: JSON.stringify({ p_id: id, p_nome: nome, p_login: login, p_senha: senha, p_ativo: request.body?.ativo !== false }) });
       return response.status(200).json({ ok: true });
     }
     if (["chamada-listar", "chamada-salvar"].includes(acao)) {

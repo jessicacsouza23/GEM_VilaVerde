@@ -134,10 +134,10 @@ test('Master recupera somente a conta segura local da Secretaria', () => {
   const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
   const migration = fs.readFileSync(require.resolve('../supabase/migrations/026_recuperacao_secretaria_vila_verde.sql'), 'utf8');
   assert.match(api, /acao === "listar-secretaria-vila-verde"/);
-  assert.match(api, /acao === "redefinir-senha-secretaria-vila-verde"/);
-  assert.match(api, /rpc\/redefinir_senha_secretaria_vila_verde_servidor/);
+  assert.match(api, /acao === "salvar-secretaria-vila-verde"/);
+  assert.match(api, /rpc\/salvar_secretaria_vila_verde_servidor/);
   assert.match(migration, /perfil not in \('aluna', 'professora', 'secretaria'\)/);
-  assert.match(migration, /trocar_senha_obrigatoria = true/);
-  assert.match(migration, /revoke all on function public\.redefinir_senha_secretaria_vila_verde_servidor.*from public, anon, authenticated/i);
-  assert.match(migration, /grant execute on function public\.redefinir_senha_secretaria_vila_verde_servidor.*to service_role/i);
+  assert.match(migration, /trocar_senha_obrigatoria = case when p_senha = '' then trocar_senha_obrigatoria else true end/);
+  assert.match(migration, /revoke all on function public\.salvar_secretaria_vila_verde_servidor.*from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.salvar_secretaria_vila_verde_servidor.*to service_role/i);
 });
