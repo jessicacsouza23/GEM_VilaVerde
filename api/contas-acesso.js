@@ -1,4 +1,4 @@
-const { sessao, origemPermitida } = require("../server/r2-auth");
+const { sessao, criarSessao, definirCookie, origemPermitida } = require("../server/r2-auth");
 
 function configuracaoPrincipal() {
   const url = String(process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -54,8 +54,19 @@ module.exports = async function contasAcesso(request, response) {
   if (!origemPermitida(request)) return response.status(403).json({ error: "Origem não permitida." });
   if (request.method !== "POST") return response.status(405).json({ error: "Método não permitido." });
   const acesso = sessao(request);
-  if (!acesso || !["Secretaria", "Master"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Somente a Secretaria pode gerenciar estes cadastros." });
   try {
+    const acao = String(request.body?.acao || "cadastro");
+    if (acao === "alterar-minha-senha") {
+      if (!acesso || !["Aluna", "Professora"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Entre novamente para alterar sua senha." });
+      const senhaAtual = String(request.body?.senhaAtual || ""), senhaNova = String(request.body?.senhaNova || ""), confirmar = String(request.body?.confirmarSenha || "");
+      if (!senhaAtual || senhaNova.length < 6) return response.status(400).json({ error: "Informe a senha atual e uma nova senha com pelo menos 6 caracteres." });
+      if (senhaNova !== confirmar) return response.status(400).json({ error: "A confirmação da nova senha não confere." });
+      const base = baseDaSessao(acesso);
+      await requisicao(base, "rpc/alterar_minha_senha_conta_acesso", { method: "POST", body: JSON.stringify({ p_perfil: acesso.perfil.toLowerCase(), p_nome: acesso.nome, p_senha_atual: senhaAtual, p_senha_nova: senhaNova }) });
+      definirCookie(response, criarSessao({ nome: acesso.nome, perfil: acesso.perfil, gem: acesso.gem || "vila-verde", externo: Boolean(acesso.externo), trocarSenha: false }));
+      return response.status(200).json({ ok: true });
+    }
+    if (!acesso || !["Secretaria", "Master"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Somente a Secretaria pode gerenciar estes cadastros." });
     const tipo = request.body?.tipo;
     if (!["aluna", "professora"].includes(tipo)) return response.status(400).json({ error: "Tipo de pessoa inválido." });
     const dadosOriginais = request.body?.dados || {};

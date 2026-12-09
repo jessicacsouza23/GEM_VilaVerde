@@ -125,7 +125,7 @@ module.exports = async function r2Session(request, response) {
   if (request.method === "GET") {
     const acesso = sessao(request);
     if (!acesso) return response.status(401).json({ session: false });
-    return response.status(200).json({ enabled: configurado(), session: true, nome: acesso.nome, perfil: acesso.perfil, gem: acesso.gem || "vila-verde", externo: Boolean(acesso.externo) });
+    return response.status(200).json({ enabled: configurado(), session: true, nome: acesso.nome, perfil: acesso.perfil, gem: acesso.gem || "vila-verde", externo: Boolean(acesso.externo), trocarSenha: Boolean(acesso.trocarSenha) });
   }
   if (request.method !== "POST") return response.status(405).json({ error: "Método não permitido." });
   // A mesma sessão curta protege o R2 e o Analítico IA. Todas as unidades
@@ -157,7 +157,7 @@ module.exports = async function r2Session(request, response) {
     }
     const contaSegura = await validarContaSeguraLocal(login, senha);
     if (contaSegura.conta) {
-      definirCookie(response, criarSessao({ nome: contaSegura.conta.nome, perfil: contaSegura.conta.perfil, gem: "vila-verde" }));
+      definirCookie(response, criarSessao({ nome: contaSegura.conta.nome, perfil: contaSegura.conta.perfil, gem: "vila-verde", trocarSenha: contaSegura.conta.trocarSenha }));
       return response.status(200).json({ enabled: configurado(), session: true, nome: contaSegura.conta.nome, perfil: contaSegura.conta.perfil, gem: "vila-verde", externo: false, trocarSenha: contaSegura.conta.trocarSenha });
     }
     // A ponte permanece temporariamente apenas para contas que ainda não foram

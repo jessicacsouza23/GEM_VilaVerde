@@ -15,10 +15,10 @@ function assinar(texto) {
   return crypto.createHmac("sha256", process.env.SESSION_SECRET).update(texto).digest("base64url");
 }
 
-function criarSessao({ nome, perfil, gem = "vila-verde", externo = false }) {
+function criarSessao({ nome, perfil, gem = "vila-verde", externo = false, trocarSenha = false }) {
   const payload = Buffer.from(JSON.stringify({
     nome: String(nome || ""), perfil: String(perfil || ""),
-    gem: String(gem || "vila-verde"), externo: Boolean(externo),
+    gem: String(gem || "vila-verde"), externo: Boolean(externo), trocarSenha: Boolean(trocarSenha),
     exp: Math.floor(Date.now() / 1000) + MAX_AGE
   })).toString("base64url");
   return `${payload}.${assinar(payload)}`;
@@ -46,6 +46,7 @@ function sessao(request) {
     if (typeof dados.nome !== "string" || !dados.nome.trim() || dados.nome.length > 300) return null;
     if (!["Aluna", "Professora", "Secretaria", "Master"].includes(dados.perfil)) return null;
     if (dados.gem !== undefined && (typeof dados.gem !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dados.gem))) return null;
+    if (dados.trocarSenha !== undefined && typeof dados.trocarSenha !== "boolean") return null;
     return dados;
   } catch (_) { return null; }
 }

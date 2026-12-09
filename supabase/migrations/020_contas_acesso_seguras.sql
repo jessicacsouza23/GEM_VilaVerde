@@ -137,6 +137,46 @@ $$;
 revoke all on function public.salvar_conta_acesso(text, text, text, text, text, boolean) from public, anon, authenticated;
 grant execute on function public.salvar_conta_acesso(text, text, text, text, text, boolean) to service_role;
 
+create or replace function public.alterar_minha_senha_conta_acesso(
+  p_perfil text,
+  p_nome text,
+  p_senha_atual text,
+  p_senha_nova text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid;
+  v_hash text;
+begin
+  if p_perfil not in ('aluna', 'professora') or trim(coalesce(p_nome, '')) = '' then
+    raise exception 'Conta inválida.' using errcode = '22023';
+  end if;
+  if char_length(coalesce(p_senha_nova, '')) < 6 then
+    raise exception 'A nova senha deve ter pelo menos 6 caracteres.' using errcode = '22023';
+  end if;
+  select id, senha_hash into v_id, v_hash
+    from public.contas_acesso
+   where perfil = p_perfil and nome = trim(p_nome) and ativo = true
+   limit 1;
+  if v_id is null or v_hash <> extensions.crypt(coalesce(p_senha_atual, ''), v_hash) then
+    raise exception 'A senha atual não confere.' using errcode = '28000';
+  end if;
+  update public.contas_acesso
+     set senha_hash = extensions.crypt(p_senha_nova, extensions.gen_salt('bf')),
+         trocar_senha_obrigatoria = false,
+         senha_alterada_em = now(),
+         updated_at = now()
+   where id = v_id;
+end;
+$$;
+
+revoke all on function public.alterar_minha_senha_conta_acesso(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.alterar_minha_senha_conta_acesso(text, text, text, text) to service_role;
+
 -- Importação inicial sem guardar novamente a senha em texto. Não usamos nomes
 -- como identificador: o login existente continua sendo a referência da conta.
 do $$
@@ -159,7 +199,7 @@ begin
 
   if to_regclass('public.alunas') is not null then
     insert into public.contas_acesso (login, senha_hash, perfil, nome, ativo, trocar_senha_obrigatoria)
-    select lower(trim(a.login)), extensions.crypt(a.senha, extensions.gen_salt('bf')), 'aluna', a.nome, coalesce(a.ativo, true), true
+    select lower(trim(a.login)), extensions.crypt(a.senha, extensions.gen_salt('bf')), 'aluna', a.nome, coalesce(a.ativo, true), false
       from public.alunas a
      where nullif(trim(coalesce(a.login, '')), '') is not null
        and nullif(a.senha, '') is not null
@@ -168,7 +208,7 @@ begin
 
   if to_regclass('public.professoras') is not null then
     insert into public.contas_acesso (login, senha_hash, perfil, nome, ativo, trocar_senha_obrigatoria)
-    select lower(trim(p.login)), extensions.crypt(p.senha, extensions.gen_salt('bf')), 'professora', p.nome, coalesce(p.ativo, true), true
+    select lower(trim(p.login)), extensions.crypt(p.senha, extensions.gen_salt('bf')), 'professora', p.nome, coalesce(p.ativo, true), false
       from public.professoras p
      where nullif(trim(coalesce(p.login, '')), '') is not null
        and nullif(p.senha, '') is not null

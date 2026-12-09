@@ -92,5 +92,7 @@ test('migration de contas protege hashes e não libera validação ao navegador'
   assert.match(migration, /grant execute on function public\.validar_conta_acesso\(text, text\) to service_role/i);
   assert.match(migration, /revoke all on function public\.salvar_conta_acesso\(text, text, text, text, text, boolean\) from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.salvar_conta_acesso\(text, text, text, text, text, boolean\) to service_role/i);
+  assert.match(migration, /revoke all on function public\.alterar_minha_senha_conta_acesso\(text, text, text, text\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.alterar_minha_senha_conta_acesso\(text, text, text, text\) to service_role/i);
   assert.match(fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8'), /Somente a Secretaria pode gerenciar estes cadastros/);
 });

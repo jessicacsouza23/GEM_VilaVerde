@@ -84,8 +84,8 @@ function conectarSugestaoConteudo(material, conteudo, obterSugestao) {
 const navByRole = {
   Master: ["GEMs", "Secretarias dos GEMs", "Usuários mestres", "Visão da plataforma"],
   Secretaria: ["Visão geral", "Planejamento e rodízio", "Folgas", "Turmas e pessoas", "Chamada", "Correção de lições", "Relatórios", "Analítico", "Documentos", "Provas", "Mensagens", "Logística", "Ajustes"],
-  Professora: ["Visão geral", "Minhas aulas", "Configurar Métodos", "Envio de documentos", "Provas", "Analítico IA", "Mensagens"],
-  Aluna: ["Minhas lições", "Boletim", "Documentos", "Mensagens"]
+  Professora: ["Visão geral", "Minhas aulas", "Configurar Métodos", "Envio de documentos", "Provas", "Analítico IA", "Mensagens", "Minha senha"],
+  Aluna: ["Minhas lições", "Boletim", "Documentos", "Mensagens", "Minha senha"]
 };
 
 const exampleSchedule = [
@@ -101,11 +101,12 @@ const dificuldadesPorAula = {
   "Solfejo": ["Não assistiu os vídeos complementares", "Dificuldades em ler as notas na clave de sol", "Dificuldades em ler as notas na clave de fá", "Está com dificuldades no uso do metrônomo", "Estuda em metrônomo", "Não realizou as atividades", "Dificuldade em leitura rítmica", "Dificuldades em leitura métrica", "Dificuldade em solfejo (afinação)", "Dificuldades no movimento da mão", "Demonstra insegurança ao lidar com o conteúdo", "Dificuldade rítmica", "Dificuldades na ordem das notas, ascendente e descendente", "Não realizou as atividades da apostila", "Não estudou nada", "Estudou de forma insatisfatória", "Não apresentou dificuldades"]
 };
 
-const state = { role: "Secretaria", name: "Coordenação", page: "Visão geral", coordenadora: false, gem: "GEM Musical", externo: false };
+const state = { role: "Secretaria", name: "Coordenação", page: "Visão geral", coordenadora: false, gem: "GEM Musical", externo: false, trocarSenha: false };
 const $ = (selector) => document.querySelector(selector);
 let installPrompt;
 
 function paginasDoPerfil() {
+  if (state.trocarSenha && ["Aluna", "Professora"].includes(state.role)) return ["Minha senha"];
   const paginas = [...navByRole[state.role]];
   if (state.role === "Professora" && state.coordenadora) paginas.push("Folgas", "Relatórios");
   return paginas;
@@ -123,7 +124,7 @@ function renderNavigation() {
 }
 
 function iconFor(page) {
-  return ({ "GEMs":"🏫", "Usuários mestres":"🔐", "Visão da plataforma":"🌐", "Visão geral":"🏠", "Planejamento e rodízio":"🗓️", "Folgas":"👑", "Turmas e pessoas":"👥", "Chamada":"✅", "Correção de lições":"📋", "Relatórios":"📊", "Analítico":"📈", "Documentos":"📁", "Provas":"📝", "Mensagens":"💬", "Logística":"⚙️", "Ajustes":"🛠️", "Minhas aulas":"👩‍🏫", "Configurar Métodos":"⚙️", "Envio de documentos":"📤", "Analítico IA":"📈", "Minhas lições":"🎼", "Boletim":"🎓" }[page] || "•");
+  return ({ "GEMs":"🏫", "Usuários mestres":"🔐", "Visão da plataforma":"🌐", "Visão geral":"🏠", "Planejamento e rodízio":"🗓️", "Folgas":"👑", "Turmas e pessoas":"👥", "Chamada":"✅", "Correção de lições":"📋", "Relatórios":"📊", "Analítico":"📈", "Documentos":"📁", "Provas":"📝", "Mensagens":"💬", "Logística":"⚙️", "Ajustes":"🛠️", "Minhas aulas":"👩‍🏫", "Configurar Métodos":"⚙️", "Envio de documentos":"📤", "Analítico IA":"📈", "Minhas lições":"🎼", "Boletim":"🎓", "Minha senha":"🔐" }[page] || "•");
 }
 
 function scheduleMarkup() {
@@ -2752,9 +2753,31 @@ async function atualizarBotaoNotificacoes() {
   } catch (_) { /* o botão continua permitindo uma nova ativação manual */ }
 }
 
+function renderMinhaSenha(content) {
+  const obrigatoria = state.trocarSenha;
+  content.innerHTML = `<section class="intro-card"><p class="eyebrow">SEGURANÇA DA CONTA</p><h2>${obrigatoria ? "Defina sua nova senha" : "Minha senha"}</h2><p>${obrigatoria ? "Esta é uma senha temporária. Para continuar no GEM, escolha uma senha pessoal." : "Use uma senha que somente você conheça. A Secretaria nunca verá sua nova senha."}</p></section><section class="panel compact-panel"><form id="form-minha-senha" class="master-gem-form"><label>Senha atual<input id="senha-atual" type="password" autocomplete="current-password" required></label><label>Nova senha<input id="senha-nova" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirmar nova senha<input id="senha-confirmar" type="password" autocomplete="new-password" minlength="6" required></label><button class="primary-action" type="submit">Salvar nova senha</button></form><p class="hint">Use pelo menos 6 caracteres e não compartilhe sua senha.</p><div id="senha-feedback" role="status"></div></section>`;
+  $("#form-minha-senha").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const botao = evento.currentTarget.querySelector("button"), feedback = $("#senha-feedback");
+    botao.disabled = true; feedback.textContent = "Salvando nova senha…";
+    try {
+      await window.GemData.alterarMinhaSenha({ senhaAtual: $("#senha-atual").value, senhaNova: $("#senha-nova").value, confirmarSenha: $("#senha-confirmar").value });
+      state.trocarSenha = false;
+      feedback.innerHTML = `<div class="action-ok">Senha alterada com sucesso.</div>`;
+      renderNavigation();
+      setTimeout(() => { state.page = paginasDoPerfil()[0]; renderPage(); }, 700);
+    } catch (erro) { feedback.innerHTML = `<div class="action-error">${escapeHtml(mensagemErro(erro))}</div>`; }
+    finally { botao.disabled = false; }
+  });
+}
+
 async function renderPage() {
   $("#page-title").textContent = state.page;
   const content = $("#page-content");
+  if (["Aluna", "Professora"].includes(state.role) && state.page === "Minha senha") {
+    renderMinhaSenha(content);
+    return;
+  }
   if (state.role === "Master" && state.page === "GEMs") {
     await renderMasterGems(content);
     return;
@@ -2877,6 +2900,7 @@ async function abrirConta(conta) {
   state.name = conta.name;
   state.gem = conta.gem || "GEM Musical";
   state.externo = Boolean(conta.externo);
+  state.trocarSenha = Boolean(conta.trocarSenha);
   state.coordenadora = false;
   if (state.role === "Professora") {
     try { state.coordenadora = await window.GemData.professoraEhCoordenadora(state.name); }
@@ -2939,7 +2963,7 @@ $("#entrar").addEventListener("click", async () => {
   botao.disabled = false;
   botao.textContent = "Entrar";
 });
-$("#sair").addEventListener("click", async () => { try { await window.GemData?.encerrarSessao?.(); } finally { state.coordenadora = false; state.externo = false; $("#ativar-notificacoes").classList.add("hidden"); $("#senha").value = ""; $("#app-screen").classList.add("hidden"); $("#login-screen").classList.remove("hidden"); } });
+$("#sair").addEventListener("click", async () => { try { await window.GemData?.encerrarSessao?.(); } finally { state.coordenadora = false; state.externo = false; state.trocarSenha = false; $("#ativar-notificacoes").classList.add("hidden"); $("#senha").value = ""; $("#app-screen").classList.add("hidden"); $("#login-screen").classList.remove("hidden"); } });
 const menuMobile = window.matchMedia("(max-width:760px)");
 const fundoMenu = document.createElement("button");
 fundoMenu.className = "menu-backdrop";
