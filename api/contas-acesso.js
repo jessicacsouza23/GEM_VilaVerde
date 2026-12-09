@@ -75,9 +75,11 @@ module.exports = async function contasAcesso(request, response) {
     const dados = dadosPermitidos(tipo, dadosOriginais);
     const base = baseDaSessao(acesso);
     const tabela = tipo === "aluna" ? "alunas" : "professoras";
-    const pessoaId = String(request.body?.id || "").trim();
     const nomeAtual = String(request.body?.nomeAtual || "").trim();
-    const filtro = pessoaId ? `id=eq.${encodeURIComponent(pessoaId)}` : nomeAtual ? `nome=eq.${encodeURIComponent(nomeAtual)}` : "";
+    // Algumas bases antigas do GEM não possuem a coluna `id` em alunas e
+    // professoras. O nome já é único nesses cadastros e funciona em ambas as
+    // estruturas, portanto não dependemos de um identificador inexistente.
+    const filtro = nomeAtual ? `nome=eq.${encodeURIComponent(nomeAtual)}` : "";
     const corpoPessoa = { ...dados };
     delete corpoPessoa.login;
     if (filtro) {
