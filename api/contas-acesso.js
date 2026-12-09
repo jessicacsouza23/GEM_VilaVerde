@@ -80,12 +80,7 @@ module.exports = async function contasAcesso(request, response) {
       return response.status(200).json({ ok: true });
     }
     if (acao === "excluir-usuario") {
-      if (!nomeAtual) return response.status(400).json({ error: "Pessoa inválida." });
-      // O histórico pedagógico lançado fica nas tabelas próprias. A exclusão
-      // remove o cadastro atual da turma e não deixa uma conta de acesso ativa.
-      await requisicao(base, "rpc/excluir_conta_acesso", { method: "POST", body: JSON.stringify({ p_perfil: tipo, p_nome: nomeAtual }) });
-      await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(nomeAtual)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
-      return response.status(200).json({ ok: true });
+      return response.status(403).json({ error: "A exclusão de cadastros está desativada neste GEM." });
     }
     const dadosOriginais = request.body?.dados || {};
     const senha = dadosOriginais.senha == null ? "" : String(dadosOriginais.senha);
