@@ -103,3 +103,8 @@ test('corte legado remove somente senhas e revoga o login público antigo', () =
   assert.match(migration, /revoke all on function public\.validar_acesso_gem_pessoas\(text, text\) from public, anon, authenticated/i);
   assert.doesNotMatch(migration, /delete\s+from\s+public\.(alunas|professoras)/i);
 });
+test('banco bloqueia o retorno de senhas em texto', () => {
+  const migration = fs.readFileSync(require.resolve('../supabase/migrations/024_bloquear_senhas_em_texto.sql'), 'utf8');
+  assert.match(migration, /alunas_senha_vazia check \(senha is null\)/i);
+  assert.match(migration, /professoras_senha_vazia check \(senha is null\)/i);
+});
