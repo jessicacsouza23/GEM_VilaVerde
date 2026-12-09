@@ -86,7 +86,15 @@ module.exports = async function contasAcesso(request, response) {
       const alteradas = await requisicao(base, `${tabela}?${filtro}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(corpoPessoa) });
       if (!Array.isArray(alteradas) || alteradas.length !== 1) throw new Error("A pessoa não foi encontrada para atualização.");
     } else {
-      await requisicao(base, `${tabela}`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(corpoPessoa) });
+      try {
+        await requisicao(base, `${tabela}`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(corpoPessoa) });
+      } catch (erro) {
+        // Se a primeira tentativa já inseriu a pessoa e falhou apenas ao criar
+        // a conta, concluir a mesma operação por atualização evita duplicidade.
+        if (erro?.code !== "23505") throw erro;
+        const existentes = await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(dados.nome)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(corpoPessoa) });
+        if (!Array.isArray(existentes) || existentes.length !== 1) throw new Error("Já existe uma pessoa com este nome. Abra o cadastro existente para conferir os dados.");
+      }
     }
     await requisicao(base, "rpc/salvar_conta_acesso", {
       method: "POST",
