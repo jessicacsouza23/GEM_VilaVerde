@@ -81,10 +81,10 @@ module.exports = async function contasAcesso(request, response) {
     }
     if (acao === "excluir-usuario") {
       if (!nomeAtual) return response.status(400).json({ error: "Pessoa inválida." });
-      // A pessoa e o histórico permanecem. Só o acesso é removido: limpamos
-      // também o login legado para que ele não possa ser usado como atalho.
-      await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(nomeAtual)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ login: null, senha: null }) });
+      // O histórico pedagógico lançado fica nas tabelas próprias. A exclusão
+      // remove o cadastro atual da turma e não deixa uma conta de acesso ativa.
       await requisicao(base, "rpc/excluir_conta_acesso", { method: "POST", body: JSON.stringify({ p_perfil: tipo, p_nome: nomeAtual }) });
+      await requisicao(base, `${tabela}?nome=eq.${encodeURIComponent(nomeAtual)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
       return response.status(200).json({ ok: true });
     }
     const dadosOriginais = request.body?.dados || {};
