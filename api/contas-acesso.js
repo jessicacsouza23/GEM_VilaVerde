@@ -49,6 +49,12 @@ function dadosPermitidos(tipo, dados) {
   return resultado;
 }
 
+function dataBr(data) {
+  const texto = String(data || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+  return `${texto.slice(8, 10)}/${texto.slice(5, 7)}/${texto.slice(0, 4)}`;
+}
+
 module.exports = async function contasAcesso(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (!origemPermitida(request)) return response.status(403).json({ error: "Origem não permitida." });
@@ -56,6 +62,28 @@ module.exports = async function contasAcesso(request, response) {
   const acesso = sessao(request);
   try {
     const acao = String(request.body?.acao || "cadastro");
+    if (["chamada-listar", "chamada-salvar"].includes(acao)) {
+      if (!acesso || acesso.perfil !== "Secretaria") return response.status(acesso ? 403 : 401).json({ error: "Somente a Secretaria pode acessar a chamada." });
+      const data = dataBr(request.body?.data);
+      if (!data) return response.status(400).json({ error: "Informe uma data válida para a chamada." });
+      const base = baseDaSessao(acesso);
+      const calendario = await requisicao(base, `calendario?id=eq.${encodeURIComponent(data)}&select=escala`);
+      const alunas = [...new Set((calendario[0]?.escala || []).map(item => item.Aluna).filter(Boolean))].sort();
+      if (acao === "chamada-listar") {
+        const chamadas = await requisicao(base, `historico_geral?Data=eq.${encodeURIComponent(data)}&Tipo=eq.Chamada&select=id,Aluna,Status,Observacao&order=id.asc`);
+        return response.status(200).json({ alunas, chamadas, fotos: {}, errosFotos: [] });
+      }
+      const registros = Array.isArray(request.body?.registros) ? request.body.registros : [];
+      if (!registros.length || registros.length !== alunas.length || new Set(registros.map(item => item?.aluna)).size !== registros.length || registros.some(item => !alunas.includes(item?.aluna) || !["Presente", "Ausente", "Justificada"].includes(item?.status) || String(item?.observacao || "").length > 500)) return response.status(400).json({ error: "Confira as alunas e as situações da chamada." });
+      const anteriores = await requisicao(base, `historico_geral?Data=eq.${encodeURIComponent(data)}&Tipo=eq.Chamada&select=id,Aluna`);
+      const porAluna = new Map(anteriores.map(item => [item.Aluna, item.id]));
+      for (const item of registros) {
+        const corpo = { Status: item.status, Observacao: item.status === "Justificada" ? String(item.observacao || "") : "", Licao_Atual: "Presença em Aula" };
+        if (porAluna.has(item.aluna)) await requisicao(base, `historico_geral?id=eq.${encodeURIComponent(porAluna.get(item.aluna))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(corpo) });
+        else await requisicao(base, "historico_geral", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...corpo, Data: data, Tipo: "Chamada", Aluna: item.aluna }) });
+      }
+      return response.status(200).json({ data, total: registros.length, justificadas: registros.filter(item => item.status === "Justificada").length, ausentes: registros.filter(item => item.status === "Ausente").length });
+    }
     if (acao === "listar-pessoas") {
       if (!acesso) return response.status(401).json({ error: "Entre novamente para consultar as pessoas." });
       if (acesso.externo || String(acesso.gem || "vila-verde") !== "vila-verde") return response.status(409).json({ error: "A consulta segura desta unidade ainda não foi configurada." });

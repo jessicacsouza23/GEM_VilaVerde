@@ -1666,6 +1666,12 @@
   }
 
   async function dadosChamada(dataIso) {
+    if (!contextoGem.externo && r2Habilitado) {
+      const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "chamada-listar", data: dataIso }) });
+      const retorno = await resposta.json().catch(() => ({}));
+      if (resposta.ok) return retorno;
+      throw new Error(retorno.error || "Não foi possível carregar a chamada desta data.");
+    }
     const banco = await obterCliente();
     const data = dataBr(dataIso);
     const [calendario, historico] = await Promise.all([
@@ -1690,6 +1696,12 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || '')) || !registros?.length) throw new Error('Carregue a data e as alunas antes de salvar a chamada.');
     if (registros.some(r => !String(r.aluna || '').trim() || !['Presente', 'Ausente', 'Justificada'].includes(r.status))) throw new Error('Confira a aluna e a situação de cada chamada.');
     if (new Set(registros.map(r=>r.aluna)).size !== registros.length) throw new Error('Há alunas repetidas nesta chamada. Recarregue a lista.');
+    if (!contextoGem.externo && r2Habilitado) {
+      const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "chamada-salvar", data: dataIso, registros }) });
+      const retorno = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) throw new Error(retorno.error || "Não foi possível salvar a chamada.");
+      return retorno;
+    }
     const banco = await obterCliente();
     const data = dataBr(dataIso);
     const anteriores = await banco.from('historico_geral').select('Aluna').eq('Data', data).eq('Tipo', 'Chamada');

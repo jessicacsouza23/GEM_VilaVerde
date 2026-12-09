@@ -115,3 +115,9 @@ test('API de pessoas exige sessão e limita campos por perfil', () => {
   assert.match(api, /nome,turma,ativo,foto_path/);
   assert.doesNotMatch(api, /senha_hash|select=\*/);
 });
+test('chamada segura exige Secretaria e valida alunas da escala', () => {
+  const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
+  assert.match(api, /acao === "chamada-listar"/);
+  assert.match(api, /acesso\.perfil !== "Secretaria"/);
+  assert.match(api, /!alunas\.includes\(item\?\.aluna\)/);
+});
