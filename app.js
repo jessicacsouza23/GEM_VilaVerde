@@ -108,13 +108,16 @@ let installPrompt;
 function paginasDoPerfil() {
   if (state.trocarSenha && ["Aluna", "Professora"].includes(state.role)) return ["Minha senha"];
   const paginas = [...navByRole[state.role]];
-  if (state.role === "Professora" && state.coordenadora) paginas.push("Folgas", "Relatórios", "Boletins");
+  if (state.role === "Professora" && state.coordenadora) {
+    paginas.push("Folgas", "Relatórios");
+    paginas.splice(paginas.indexOf("Provas") + 1, 0, "Boletins");
+  }
   return paginas;
 }
 
 function renderNavigation() {
   const nav = $("#navigation");
-  nav.innerHTML = paginasDoPerfil().map((item) => `<button class="nav-link ${item === state.page ? "active" : ""}" data-page="${item}">${iconFor(item)} ${item}</button>`).join("");
+  nav.innerHTML = paginasDoPerfil().map((item) => `<button class="nav-link ${item === state.page ? "active" : ""} ${item === "Boletins" ? "nav-child" : ""}" data-page="${item}">${item === "Boletins" ? "↳" : iconFor(item)} ${item}</button>`).join("");
   nav.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
     state.page = button.dataset.page;
     nav.querySelectorAll("button").forEach((link) => link.classList.toggle("active", link === button));

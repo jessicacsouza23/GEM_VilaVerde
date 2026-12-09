@@ -52,7 +52,7 @@ button { border:0; border-radius:11px; cursor:pointer; }
 .profile span { color:var(--muted); font-size:.8rem; }
 nav { display:grid; gap:5px; }
 .nav-link { width:100%; padding:10px 11px; text-align:left; color:var(--ink); background:transparent; font-size:.9rem; }
-.nav-link:hover,.nav-link.active { color:var(--rose-dark); background:#fff; font-weight:800; }
+.nav-link:hover,.nav-link.active { color:var(--rose-dark); background:#fff; font-weight:800; }.nav-link.nav-child { width:calc(100% - 13px); margin-left:13px; padding-top:8px; padding-bottom:8px; color:#715d7e; font-size:.84rem; border-left:2px solid #dbc8e5; border-radius:0 8px 8px 0; }.nav-link.nav-child:hover,.nav-link.nav-child.active { color:var(--rose-dark); border-left-color:var(--rose); background:#fff7fa; }
 .logout { margin-top:16px; min-height:44px; padding:10px; color:#6b3140; background:#fff; border:1px solid #edc7d1; }
 .main-content { min-width:0; padding:32px clamp(20px,4vw,58px); }
 .topbar { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:25px; border-bottom:1px solid var(--line); }
