@@ -520,7 +520,7 @@
     // Primeira tela migrada: no Vila Verde com sessão segura, nomes, turmas e
     // perfis chegam pelo servidor. As demais bases mantêm a ponte temporária.
     if (!contextoGem.externo && r2Habilitado) {
-      const resposta = await fetch("/api/pessoas", { credentials: "same-origin", cache: "no-store" });
+      const resposta = await fetch("/api/contas-acesso", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "listar-pessoas" }) });
       const retorno = await resposta.json().catch(() => ({}));
       if (resposta.ok) return { alunas: retorno.alunas || [], professoras: retorno.professoras || [], secretarias: retorno.secretarias || [] };
       if (resposta.status !== 409) throw new Error(retorno.error || "Não foi possível carregar turmas e pessoas.");

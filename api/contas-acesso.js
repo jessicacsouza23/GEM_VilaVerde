@@ -56,6 +56,23 @@ module.exports = async function contasAcesso(request, response) {
   const acesso = sessao(request);
   try {
     const acao = String(request.body?.acao || "cadastro");
+    if (acao === "listar-pessoas") {
+      if (!acesso) return response.status(401).json({ error: "Entre novamente para consultar as pessoas." });
+      if (acesso.externo || String(acesso.gem || "vila-verde") !== "vila-verde") return response.status(409).json({ error: "A consulta segura desta unidade ainda não foi configurada." });
+      const secretaria = acesso.perfil === "Secretaria";
+      const base = baseDaSessao(acesso);
+      const [alunas, professoras, secretarias] = await Promise.all([
+        requisicao(base, `alunas?select=${encodeURIComponent(secretaria ? "nome,turma,login,ativo,foto_path,comum,data_inicio" : "nome,turma,ativo,foto_path")}&order=turma.asc,nome.asc`),
+        requisicao(base, `professoras?select=${encodeURIComponent(secretaria ? "nome,login,ativo,foto_path" : "nome,ativo,foto_path")}&order=nome.asc`),
+        secretaria ? requisicao(base, "secretarias?select=nome,ativo&order=nome.asc") : Promise.resolve([])
+      ]);
+      const visiveis = itens => secretaria ? itens : itens.filter(item => item.ativo !== false);
+      return response.status(200).json({
+        alunas: acesso.perfil === "Aluna" ? visiveis(alunas).filter(item => item.nome === acesso.nome) : visiveis(alunas),
+        professoras: visiveis(professoras),
+        secretarias: secretaria ? secretarias : []
+      });
+    }
     if (acao === "alterar-minha-senha") {
       if (!acesso || !["Aluna", "Professora"].includes(acesso.perfil)) return response.status(acesso ? 403 : 401).json({ error: "Entre novamente para alterar sua senha." });
       const senhaAtual = String(request.body?.senhaAtual || ""), senhaNova = String(request.body?.senhaNova || ""), confirmar = String(request.body?.confirmarSenha || "");

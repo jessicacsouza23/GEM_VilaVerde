@@ -109,7 +109,7 @@ test('banco bloqueia o retorno de senhas em texto', () => {
   assert.match(migration, /professoras_senha_vazia check \(senha is null\)/i);
 });
 test('API de pessoas exige sessão e limita campos por perfil', () => {
-  const api = fs.readFileSync(require.resolve('../api/pessoas.js'), 'utf8');
+  const api = fs.readFileSync(require.resolve('../api/contas-acesso.js'), 'utf8');
   assert.match(api, /if \(!acesso\) return response\.status\(401\)/);
   assert.match(api, /nome,turma,login,ativo,foto_path,comum,data_inicio/);
   assert.match(api, /nome,turma,ativo,foto_path/);
